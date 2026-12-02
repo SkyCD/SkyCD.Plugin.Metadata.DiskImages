@@ -20,9 +20,9 @@ public sealed class IsoImageIndexTests
     {
         using var fixture = File.OpenRead(IsoImageIndexPluginTests.FixturePath("catalog-sample.iso"));
         var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(fixture, "catalog-sample.iso"));
-        Assert.Equal(["ROOT/DEEP/FIXTURE.TXT", "ROOT/README.MD"], set.Items.Select(item => item.Name).Order());
+        Assert.Equal(["ROOT/DEEP/fixture.txt", "ROOT/README.md"], set.Items.Select(item => item.Name).Order());
 
-        var item = set.Items.Single(entry => entry.Name == "ROOT/DEEP/FIXTURE.TXT");
+        var item = set.Items.Single(entry => entry.Name == "ROOT/DEEP/fixture.txt");
         Assert.Equal(19, item.SizeBytes);
 
         var extracted = Assert.IsType<FileStream>(await item.OpenSource(CancellationToken.None));
@@ -51,7 +51,7 @@ public sealed class IsoImageIndexTests
         try
         {
             var item = Assert.Single(set.Items);
-            Assert.Equal("ROOT/README.MD", item.Name);
+            Assert.Equal("ROOT/README.md", item.Name);
         }
         finally
         {
