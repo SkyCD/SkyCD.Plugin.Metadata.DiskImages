@@ -5,6 +5,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using DiscUtils.Iso9660;
+using SkyCD.Plugin.Metadata.DiskImages.Iso.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.BinCue.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.BinCue.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
@@ -41,7 +42,8 @@ internal static class BinCueFileSystems
         using var data = new BinCueDataTrackStream(image, track, leaveOpen: true);
         using var reader = new CDReader(data, joliet: true, hideVersions: true);
         var entries = new List<BinCueFileEntry>();
-        Traverse(reader, string.Empty, depth: 0, entries, limits, cancellationToken);
+        var iso9660Names = !JolietVolumeDescriptor.IsActive(reader, data);
+        Traverse(reader, string.Empty, depth: 0, entries, iso9660Names, limits, cancellationToken);
         return entries;
     }
 
@@ -64,7 +66,7 @@ internal static class BinCueFileSystems
         new(imagePath, FileMode.Open, FileAccess.Read, FileShare.Read, CopyBufferBytes);
 
     private static void Traverse(CDReader reader, string path, int depth, List<BinCueFileEntry> entries,
-        DiskImageIndexLimits limits, CancellationToken cancellationToken)
+        bool iso9660Names, DiskImageIndexLimits limits, CancellationToken cancellationToken)
     {
         if (depth > (limits.MaxDepth ?? DiskImageIndexLimits.OpticalMaxDepth))
         {
@@ -87,18 +89,18 @@ internal static class BinCueFileSystems
         foreach (var directory in directories)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            entries.Add(ReadShape(reader, directory, isDirectory: true));
-            Traverse(reader, directory, depth + 1, entries, limits, cancellationToken);
+            entries.Add(ReadShape(reader, directory, isDirectory: true, iso9660Names));
+            Traverse(reader, directory, depth + 1, entries, iso9660Names, limits, cancellationToken);
         }
 
         foreach (var file in files)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            entries.Add(ReadShape(reader, file, isDirectory: false));
+            entries.Add(ReadShape(reader, file, isDirectory: false, iso9660Names));
         }
     }
 
-    private static BinCueFileEntry ReadShape(CDReader reader, string readerPath, bool isDirectory)
+    private static BinCueFileEntry ReadShape(CDReader reader, string readerPath, bool isDirectory, bool iso9660Names)
     {
         long size = 0;
         DateTimeOffset? modified = null;
@@ -117,7 +119,8 @@ internal static class BinCueFileSystems
             }
         }
 
-        return new BinCueFileEntry(DiskImageEntryPath.NormalizeIso9660(readerPath), readerPath, isDirectory, size, modified);
+        var path = DiskImageEntryPath.NormalizeOptical(readerPath, iso9660Names);
+        return new BinCueFileEntry(path, readerPath, isDirectory, size, modified);
     }
 
     private static async Task CopyBoundedAsync(Stream input, Stream output, long maxBytes,

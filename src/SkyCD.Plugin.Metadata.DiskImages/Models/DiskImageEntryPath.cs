@@ -19,13 +19,11 @@ internal static class DiskImageEntryPath
         string.Join('/', Split(raw).Select(static segment => StripVersion(segment).ToUpperInvariant()));
 
     /// <summary>
-    /// Normalizes an optical image path. ISO 9660 names drop the version suffix and are upper-cased;
-    /// UDF names keep their stored case.
+    /// Normalizes an optical image path. The ISO 9660 naming convention upper-cases segments and
+    /// drops the version suffix. Joliet and UDF paths keep their stored case.
     /// </summary>
     public static string NormalizeOptical(string? raw, bool iso9660Names) =>
-        string.Join('/', Split(raw).Select(segment => iso9660Names
-            ? StripVersion(segment).ToUpperInvariant()
-            : segment));
+        iso9660Names ? NormalizeIso9660(raw) : string.Join('/', Split(raw));
 
     /// <summary>Returns <c>false</c> for empty, rooted, drive-qualified, or traversal paths.</summary>
     public static bool IsSafeRelativePath(string? normalized)

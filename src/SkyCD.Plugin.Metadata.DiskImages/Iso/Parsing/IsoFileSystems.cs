@@ -33,7 +33,8 @@ internal static class IsoFileSystems
         source.Position = 0;
         using var fileSystem = Open(source, kind);
         var entries = new List<IsoImageEntry>();
-        Traverse(fileSystem, string.Empty, kind, entries, depth: 0);
+        var iso9660Names = fileSystem is CDReader reader && !JolietVolumeDescriptor.IsActive(reader, source);
+        Traverse(fileSystem, string.Empty, iso9660Names, entries, depth: 0);
         return entries;
     }
 
@@ -107,7 +108,7 @@ internal static class IsoFileSystems
         };
     }
 
-    private static void Traverse(DiscFileSystem fileSystem, string lookupPath, IsoImageKind kind,
+    private static void Traverse(DiscFileSystem fileSystem, string lookupPath, bool iso9660Names,
         List<IsoImageEntry> entries, int depth)
     {
         if (depth > MaxDirectoryDepth)
@@ -134,20 +135,20 @@ internal static class IsoFileSystems
 
         foreach (var directory in directories)
         {
-            Add(entries, fileSystem, directory, isDirectory: true, kind);
-            Traverse(fileSystem, directory, kind, entries, depth + 1);
+            Add(entries, fileSystem, directory, isDirectory: true, iso9660Names);
+            Traverse(fileSystem, directory, iso9660Names, entries, depth + 1);
         }
 
         foreach (var file in files)
         {
-            Add(entries, fileSystem, file, isDirectory: false, kind);
+            Add(entries, fileSystem, file, isDirectory: false, iso9660Names);
         }
     }
 
     private static void Add(List<IsoImageEntry> entries, DiscFileSystem fileSystem, string readerPath,
-        bool isDirectory, IsoImageKind kind)
+        bool isDirectory, bool iso9660Names)
     {
-        var path = DiskImageEntryPath.NormalizeOptical(readerPath, kind == IsoImageKind.Iso9660);
+        var path = DiskImageEntryPath.NormalizeOptical(readerPath, iso9660Names);
         if (path.Length == 0)
         {
             return;
