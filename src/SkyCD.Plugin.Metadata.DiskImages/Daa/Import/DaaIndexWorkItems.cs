@@ -9,6 +9,8 @@ using SkyCD.Plugin.Metadata.DiskImages.Daa.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Metadata.DiskImages.Daa.Import;
 
 /// <summary>
@@ -19,13 +21,13 @@ internal static class DaaIndexWorkItems
 {
     public static Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
-        CancellationToken cancellationToken) =>
-        CreateAsync(request, new DiscUtilsDaaEntryReader(), cancellationToken);
+        CancellationToken cancellationToken, IPluginLogger? logger = null) =>
+        CreateAsync(request, new DiscUtilsDaaEntryReader(), cancellationToken, logger);
 
     internal static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         IDaaEntryReader entryReader,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IPluginLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(entryReader);
@@ -59,8 +61,13 @@ internal static class DaaIndexWorkItems
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception exception)
         {
+            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            {
+                logger.Log(PluginLogLevel.Debug, $"Daa disk image indexing failed ({exception.GetType().Name}).");
+            }
+
             return IndexWorkItemSet.Empty;
         }
         finally

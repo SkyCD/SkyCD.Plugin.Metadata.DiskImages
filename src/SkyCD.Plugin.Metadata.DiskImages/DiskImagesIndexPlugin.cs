@@ -16,6 +16,8 @@ using SkyCD.Plugin.Metadata.DiskImages.Vdi.Import;
 using SkyCD.Plugin.Metadata.DiskImages.Vhd.Import;
 using SkyCD.Plugin.Metadata.DiskImages.Vmdk.Import;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Metadata.DiskImages;
 
 /// <summary>
@@ -24,9 +26,13 @@ namespace SkyCD.Plugin.Metadata.DiskImages;
 /// inspected. The plugin dispatches to one format reader per extension; readers materialize a single
 /// entry at a time into temporary storage with bounded resource usage and clean it up on dispose.
 /// </summary>
-public sealed class DiskImagesIndexPlugin : IIndexWorkItemProvider
+public sealed class DiskImagesIndexPlugin : IIndexWorkItemProvider, IPluginLoggerConsumer
 {
     private readonly DiskImageIndexLimits limits;
+
+    private IPluginLogger? logger;
+
+    public void InitializeLogger(IPluginLogger logger) => this.logger = logger;
 
     public DiskImagesIndexPlugin() : this(DiskImageIndexLimits.Default)
     {
@@ -46,57 +52,57 @@ public sealed class DiskImagesIndexPlugin : IIndexWorkItemProvider
 
         if (string.Equals(Path.GetExtension(request.FileName), ".iso", StringComparison.OrdinalIgnoreCase))
         {
-            return IsoIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return IsoIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (string.Equals(Path.GetExtension(request.FileName), ".nrg", StringComparison.OrdinalIgnoreCase))
         {
-            return NrgIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return NrgIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (string.Equals(Path.GetExtension(request.FileName), ".daa", StringComparison.OrdinalIgnoreCase))
         {
-            return DaaIndexWorkItems.CreateAsync(request, cancellationToken);
+            return DaaIndexWorkItems.CreateAsync(request, cancellationToken, logger);
         }
 
         if (Matches(request, ".cue"))
         {
-            return BinCueIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return BinCueIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (Matches(request, ".ccd"))
         {
-            return CcdIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return CcdIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (Matches(request, ".mdf") || Matches(request, ".mds"))
         {
-            return MdfIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return MdfIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (Matches(request, ".dmg"))
         {
-            return DmgIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return DmgIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (Matches(request, ".qcow2"))
         {
-            return Qcow2IndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return Qcow2IndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (Matches(request, ".vdi"))
         {
-            return VdiIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return VdiIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (Matches(request, ".vhd") || Matches(request, ".vhdx"))
         {
-            return VhdIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return VhdIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         if (Matches(request, ".vmdk"))
         {
-            return VmdkIndexWorkItems.CreateAsync(request, limits, cancellationToken);
+            return VmdkIndexWorkItems.CreateAsync(request, limits, cancellationToken, logger);
         }
 
         return Task.FromResult(IndexWorkItemSet.Empty);

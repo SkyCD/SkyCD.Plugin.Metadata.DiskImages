@@ -9,6 +9,8 @@ using SkyCD.Plugin.Metadata.DiskImages.BinCue.Models;
 using SkyCD.Plugin.Metadata.DiskImages.BinCue.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Metadata.DiskImages.BinCue.Import;
 
 /// <summary>
@@ -23,7 +25,7 @@ internal static class BinCueIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IPluginLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
@@ -77,6 +79,11 @@ internal static class BinCueIndexWorkItems
         }
         catch (Exception exception) when (BinCueImageFailures.IsImageFailure(exception))
         {
+            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            {
+                logger.Log(PluginLogLevel.Debug, $"BinCue disk image indexing failed ({exception.GetType().Name}).");
+            }
+
             return IndexWorkItemSet.Empty;
         }
     }
