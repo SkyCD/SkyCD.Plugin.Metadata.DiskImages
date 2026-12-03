@@ -8,6 +8,8 @@ using SkyCD.Plugin.Metadata.DiskImages.Ccd.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Ccd.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Metadata.DiskImages.Ccd.Import;
 
 /// <summary>
@@ -22,7 +24,7 @@ internal static class CcdIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IPluginLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
@@ -75,6 +77,11 @@ internal static class CcdIndexWorkItems
         }
         catch (Exception exception) when (CcdImageFailures.IsImageFailure(exception))
         {
+            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            {
+                logger.Log(PluginLogLevel.Debug, $"Ccd disk image indexing failed ({exception.GetType().Name}).");
+            }
+
             return IndexWorkItemSet.Empty;
         }
     }

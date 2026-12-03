@@ -7,6 +7,8 @@ using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.Plugin.Metadata.DiskImages.Nrg.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Metadata.DiskImages.Nrg.Import;
 
 /// <summary>
@@ -20,7 +22,7 @@ internal static class NrgIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IPluginLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
@@ -70,6 +72,11 @@ internal static class NrgIndexWorkItems
         }
         catch (Exception exception) when (IsImageFailure(exception))
         {
+            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            {
+                logger.Log(PluginLogLevel.Debug, $"Nrg disk image indexing failed ({exception.GetType().Name}).");
+            }
+
             return IndexWorkItemSet.Empty;
         }
     }

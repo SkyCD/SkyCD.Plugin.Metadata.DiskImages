@@ -11,6 +11,8 @@ using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 using SkyCD.Plugin.Storage;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Metadata.DiskImages.Vhd.Import;
 
 /// <summary>
@@ -23,7 +25,7 @@ internal static class VhdIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IPluginLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
@@ -75,6 +77,11 @@ internal static class VhdIndexWorkItems
         catch (Exception exception) when (IsImageFailure(exception))
         {
             Cleanup(image, workspace);
+            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            {
+                logger.Log(PluginLogLevel.Debug, $"Vhd disk image indexing failed ({exception.GetType().Name}).");
+            }
+
             return IndexWorkItemSet.Empty;
         }
         catch (Exception)

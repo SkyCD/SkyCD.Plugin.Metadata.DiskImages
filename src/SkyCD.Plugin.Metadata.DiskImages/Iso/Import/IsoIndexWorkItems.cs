@@ -8,6 +8,8 @@ using SkyCD.Plugin.Metadata.DiskImages.Iso.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Iso.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
+using SkyCD.SDK.Capabilities.Logging;
+
 namespace SkyCD.Plugin.Metadata.DiskImages.Iso.Import;
 
 /// <summary>
@@ -19,7 +21,7 @@ internal static class IsoIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IPluginLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
@@ -77,6 +79,11 @@ internal static class IsoIndexWorkItems
         }
         catch (Exception exception) when (IsoFileSystems.IsImageFailure(exception))
         {
+            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            {
+                logger.Log(PluginLogLevel.Debug, $"Iso disk image indexing failed ({exception.GetType().Name}).");
+            }
+
             return IndexWorkItemSet.Empty;
         }
     }
