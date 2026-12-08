@@ -38,9 +38,9 @@
       },
       "SkyCD.SDK": {
         "type": "Direct",
-        "requested": "[3.0.0-alpha.8, 3.0.0-alpha.8]",
-        "resolved": "3.0.0-alpha.8",
-        "contentHash": "xm2QwYAG97f5SDrm84NhyZPrE5JPUHyjAUApUOl+M8yqRCfmD384jPM0n/qQVESSz4O5kmuGpmGA1j7uYuTSqQ=="
+        "requested": "[3.0.0-alpha.43, 3.0.0-alpha.43]",
+        "resolved": "3.0.0-alpha.43",
+        "contentHash": "ToUA3eUcw4XjtKPxgOEwv+wL5IJVoZgTzMgiMmksS9oBqROYz3OdFx/CZwP25bTU8xlGn+dlD75buFGAlY/BHg=="
       },
       "SkyCD.Testing": {
         "type": "Direct",
@@ -223,7 +223,7 @@
           "DiscUtils.Vhd": "[0.16.13, )",
           "DiscUtils.Vhdx": "[0.16.13, )",
           "DiscUtils.Vmdk": "[0.16.13, )",
-          "SkyCD.SDK": "[3.0.0-alpha.8, 3.0.0-alpha.8]"
+          "SkyCD.SDK": "[3.0.0-alpha.43, 3.0.0-alpha.43]"
         }
       }
     }

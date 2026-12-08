@@ -1,3 +1,5 @@
+using SkyCD.SDK.Capabilities.Media;
+using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Threading;
@@ -26,8 +28,29 @@ namespace SkyCD.Plugin.Metadata.DiskImages;
 /// inspected. The plugin dispatches to one format reader per extension; readers materialize a single
 /// entry at a time into temporary storage with bounded resource usage and clean it up on dispose.
 /// </summary>
-public sealed class DiskImagesIndexPlugin : IIndexWorkItemProvider, IPluginLoggerConsumer
+public sealed class DiskImagesIndexPlugin : IMetadataGatherer, IPluginLoggerConsumer
 {
+    public string SourceId => "skycd.diskimages";
+    public string DisplayName => "Disk Images Index";
+    public MetadataGatheringScope Scopes => MetadataGatheringScope.Index;
+
+    public bool IsSupported(MetadataTarget target, MetadataGatheringInput input) =>
+        input.IndexSource is not null && input.IndexQueue is not null;
+
+    Task<MetadataGatheringResult> IMetadataGatherer.GatherAsync(MetadataTarget target,
+        IDictionary<string, string> properties, CancellationToken cancellationToken) =>
+        Task.FromResult(MetadataGatheringResult.Success(SourceId, null, NoFacts));
+
+    public async Task<MetadataGatheringResult> GatherAsync(MetadataTarget target,
+        IDictionary<string, string> properties, MetadataGatheringInput input, CancellationToken cancellationToken)
+    {
+        var data = await GetWorkItemsAsync(input.IndexSource!, cancellationToken).ConfigureAwait(false);
+        input.IndexQueue!.Enqueue(data);
+        return MetadataGatheringResult.Success(SourceId, null, NoFacts);
+    }
+
+    private static readonly IReadOnlyDictionary<string, string> NoFacts = new Dictionary<string, string>();
+
     private readonly DiskImageIndexLimits limits;
 
     private IPluginLogger? logger;
