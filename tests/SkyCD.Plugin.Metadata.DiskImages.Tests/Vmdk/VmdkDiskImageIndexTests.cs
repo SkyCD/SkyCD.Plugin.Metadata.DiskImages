@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using DiscUtils.Vmdk;
 using SkyCD.SDK.Capabilities.Indexing;
-using SkyCD.SDK.Capabilities.Media;
 using Xunit;
 using SkyCD.Plugin.Metadata.DiskImages.Vmdk.Models;
 using SkyCD.Plugin.Metadata.DiskImages;
@@ -180,28 +179,6 @@ public sealed class VmdkDiskImageIndexTests
         public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
         protected override void Dispose(bool disposing)
         {
-        }
-    }
-
-    private sealed class TestMetadataCapability : IMediaMetadataCapability
-    {
-        public MediaDescriptor Descriptor { get; } = new(
-            Extensions: ["*"],
-            ContentTypes: ["*"],
-            Schema: new MediaMetadataSchema("test.schema", 1,
-                [new MediaMetadataField("indexed", MediaMetadataType.Text)]),
-            Priority: 0,
-            IsOptIn: false);
-
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new MediaExtractionResult([
-                new MediaMetadataValue("indexed", MediaMetadataType.Text, Text: "yes")
-            ]));
         }
     }
 }
