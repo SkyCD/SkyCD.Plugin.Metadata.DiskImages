@@ -1,5 +1,5 @@
 using System.Reflection;
-using SkyCD.Testing;
+using SkyCD.SDK.Capabilities.Logging;
 using Xunit;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
@@ -9,8 +9,8 @@ public sealed class PluginAssemblyTests
     [Fact]
     public void AssemblyExposesPluginCapabilities()
     {
-        var metadata = PluginAssemblyMetadata.Inspect(Assembly.Load("SkyCD.Plugin.Metadata.DiskImages"));
+        var assembly = Assembly.Load("SkyCD.Plugin.Metadata.DiskImages");
 
-        Assert.NotEmpty(metadata.CapabilityTypes);
+        Assert.NotNull(assembly.GetType(typeof(DiskImagesIndexPlugin).FullName!)?.GetConstructor([typeof(ILogger)]));
     }
 }

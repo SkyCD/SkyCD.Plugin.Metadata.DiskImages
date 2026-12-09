@@ -28,7 +28,7 @@ namespace SkyCD.Plugin.Metadata.DiskImages;
 /// inspected. The plugin dispatches to one format reader per extension; readers materialize a single
 /// entry at a time into temporary storage with bounded resource usage and clean it up on dispose.
 /// </summary>
-public sealed class DiskImagesIndexPlugin : IMetadataGatherer, IPluginLoggerConsumer
+public sealed class DiskImagesIndexPlugin : IMetadataGatherer
 {
     public string SourceId => "skycd.diskimages";
     public string DisplayName => "Disk Images Index";
@@ -54,12 +54,11 @@ public sealed class DiskImagesIndexPlugin : IMetadataGatherer, IPluginLoggerCons
 
     private readonly DiskImageIndexLimits limits;
 
-    private IPluginLogger? logger;
+    private readonly ILogger? logger;
 
-    public void InitializeLogger(IPluginLogger logger) => this.logger = logger;
-
-    public DiskImagesIndexPlugin() : this(DiskImageIndexLimits.Default)
+    public DiskImagesIndexPlugin(ILogger? logger = null) : this(DiskImageIndexLimits.Default)
     {
+        this.logger = logger;
     }
 
     public DiskImagesIndexPlugin(DiskImageIndexLimits limits)

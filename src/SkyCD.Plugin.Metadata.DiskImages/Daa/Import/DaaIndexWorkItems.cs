@@ -21,13 +21,13 @@ internal static class DaaIndexWorkItems
 {
     public static Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
-        CancellationToken cancellationToken, IPluginLogger? logger = null) =>
+        CancellationToken cancellationToken, ILogger? logger = null) =>
         CreateAsync(request, new DiscUtilsDaaEntryReader(), cancellationToken, logger);
 
     internal static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         IDaaEntryReader entryReader,
-        CancellationToken cancellationToken, IPluginLogger? logger = null)
+        CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(entryReader);
