@@ -24,7 +24,7 @@ internal static class CcdIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        CancellationToken cancellationToken, IPluginLogger? logger = null)
+        CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
