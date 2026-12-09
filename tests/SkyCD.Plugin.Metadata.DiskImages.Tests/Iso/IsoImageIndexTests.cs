@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -16,10 +17,23 @@ namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 public sealed class IsoImageIndexTests
 {
     [Fact]
-    public async Task GetWorkItemsAsync_ReturnsFiles_AndExtractionDeletesTempFile()
+    public async Task GatherAsync_ReturnsFiles_AndExtractionDeletesTempFile()
     {
         using var fixture = File.OpenRead(IsoImageIndexPluginTests.FixturePath("catalog-sample.iso"));
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(fixture, "catalog-sample.iso"));
+        var queue = new IndexQueue();
+        using var input = new MetadataGatheringInput
+        {
+            IndexSource = RequestFor(fixture, "catalog-sample.iso"),
+            IndexQueue = queue
+        };
+        var plugin = new DiskImagesIndexPlugin();
+        var target = MetadataTarget.Text("catalog-sample.iso");
+        var properties = new Dictionary<string, object>();
+
+        Assert.True(plugin.IsSupported(target, input, properties));
+        var result = await plugin.GatherAsync(target, properties, input, CancellationToken.None);
+        Assert.True(result.Succeeded);
+        await using var set = Assert.IsType<IndexWorkItemSet>(queue.Items);
         Assert.Equal(["ROOT/DEEP/fixture.txt", "ROOT/README.md"], set.Items.Select(item => item.Name).Order());
 
         var item = set.Items.Single(entry => entry.Name == "ROOT/DEEP/fixture.txt");
@@ -37,7 +51,6 @@ public sealed class IsoImageIndexTests
 
         Assert.StartsWith(Path.GetTempPath(), tempPath, StringComparison.OrdinalIgnoreCase);
         Assert.False(File.Exists(tempPath));
-        await set.DisposeAsync();
     }
 
     [Fact]
@@ -143,25 +156,10 @@ public sealed class IsoImageIndexTests
         OpenSource = _ => Task.FromResult<Stream>(new NonDisposingStream(stream))
     };
 
-    private sealed class TestMetadataCapability : IMediaMetadataCapability
+    private sealed class IndexQueue : IIndexWorkItemQueue
     {
-        public MediaDescriptor Descriptor { get; } = new(
-            Extensions: ["*"],
-            ContentTypes: ["*"],
-            Schema: new MediaMetadataSchema("test.schema", 1,
-                [new MediaMetadataField("indexed", MediaMetadataType.Text)]),
-            Priority: 0,
-            IsOptIn: false);
+        public IndexWorkItemSet? Items { get; private set; }
 
-        public Task<MediaExtractionResult> ExtractAsync(
-            MediaItem item,
-            IMediaSource source,
-            IProgress<MediaProgress>? progress,
-            CancellationToken cancellationToken)
-        {
-            return Task.FromResult(new MediaExtractionResult([
-                new MediaMetadataValue("indexed", MediaMetadataType.Text, Text: "yes")
-            ]));
-        }
+        public void Enqueue(IndexWorkItemSet items) => Items = items;
     }
 }
