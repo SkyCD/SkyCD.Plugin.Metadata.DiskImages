@@ -14,6 +14,8 @@ namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
 public sealed class DmgImageIndexTests
 {
+    private readonly TestTemporaryFileService temporaryFiles = new();
+
     [Fact]
     public async Task GetWorkItemsAsync_ListsContainedFiles_WithoutExtractingAny()
     {
@@ -22,7 +24,7 @@ public sealed class DmgImageIndexTests
         var imagePath = directory.Write("disk.dmg", DmgTestImage.Build(disk));
         var before = IndexDirectories();
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
 
         var indexDirectory = Assert.Single(IndexDirectories().Except(before));
         try
@@ -50,7 +52,7 @@ public sealed class DmgImageIndexTests
         var disk = DmgTestImage.CreateFatDisk(("notes.txt", "compressed payload"));
         var imagePath = directory.Write("disk.dmg", DmgTestImage.Build(disk, compress: true));
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
 
         try
         {
@@ -70,7 +72,7 @@ public sealed class DmgImageIndexTests
         var volume = DmgTestImage.CreateFatVolume(("notes.txt", "floppy"));
         var imagePath = directory.Write("disk.dmg", DmgTestImage.Build(volume, compress: true));
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
 
         try
         {
@@ -87,7 +89,7 @@ public sealed class DmgImageIndexTests
     public async Task GetWorkItemsAsync_SeekableStream_WithoutSourcePath_Works()
     {
         var disk = DmgTestImage.CreateFatDisk(("notes.txt", "stream"));
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
             RequestForStream(DmgTestImage.Build(disk)));
 
         try
@@ -106,7 +108,7 @@ public sealed class DmgImageIndexTests
     {
         var disk = DmgTestImage.CreateFatDisk(("notes.txt", "secret"));
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
             RequestForStream(DmgTestImage.Build(disk, encrypted: true)));
 
         Assert.Empty(set.Items);
@@ -118,7 +120,7 @@ public sealed class DmgImageIndexTests
     {
         var disk = DmgTestImage.CreateFatDisk(("notes.txt", "segment"));
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
             RequestForStream(DmgTestImage.Build(disk, segmentNumber: 1, segmentCount: 2)));
 
         Assert.Empty(set.Items);
@@ -128,7 +130,7 @@ public sealed class DmgImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_DamagedImage_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
             RequestForStream(Encoding.UTF8.GetBytes("not a dmg image")));
 
         Assert.Empty(set.Items);
@@ -141,7 +143,7 @@ public sealed class DmgImageIndexTests
         using var directory = TempDmgDirectory.Create();
         var disk = DmgTestImage.CreateFatDisk(("small.txt", "ok"), ("large.txt", new string('x', 64)));
         var imagePath = directory.Write("disk.dmg", DmgTestImage.Build(disk));
-        var plugin = new DiskImagesIndexPlugin(new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
+        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
             MaxTotalBytes: 1024));
 
         var set = await plugin.GetWorkItemsAsync(RequestForPath(imagePath));
@@ -160,7 +162,7 @@ public sealed class DmgImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_NonDmgSource_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
             RequestForStream(Encoding.UTF8.GetBytes("plain text"), "notes.txt"));
 
         Assert.Empty(set.Items);
@@ -177,11 +179,10 @@ public sealed class DmgImageIndexTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestForPath(imagePath), cancellation.Token));
+            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath), cancellation.Token));
     }
 
-    private static string[] IndexDirectories() =>
-        Directory.GetDirectories(Path.GetTempPath(), "skycd-dmg-index-*");
+    private string[] IndexDirectories() => temporaryFiles.ExistingDirectories;
 
     private static IndexWorkItemRequest RequestForPath(string imagePath) => new()
     {

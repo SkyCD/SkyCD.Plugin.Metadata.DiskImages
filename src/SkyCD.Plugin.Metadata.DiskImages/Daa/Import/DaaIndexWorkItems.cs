@@ -10,6 +10,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Daa.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
 using SkyCD.SDK.Capabilities.Logging;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Daa.Import;
 
@@ -21,12 +22,14 @@ internal static class DaaIndexWorkItems
 {
     public static Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
+        IPluginTemporaryFileService temporaryFiles,
         CancellationToken cancellationToken, ILogger? logger = null) =>
-        CreateAsync(request, new DiscUtilsDaaEntryReader(), cancellationToken, logger);
+        CreateAsync(request, new DiscUtilsDaaEntryReader(), temporaryFiles, cancellationToken, logger);
 
     internal static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         IDaaEntryReader entryReader,
+        IPluginTemporaryFileService temporaryFiles,
         CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -36,7 +39,7 @@ internal static class DaaIndexWorkItems
         DaaImageStream? image = null;
         try
         {
-            image = await OpenForIndexingAsync(request, cancellationToken).ConfigureAwait(false);
+            image = await OpenForIndexingAsync(request, temporaryFiles, cancellationToken).ConfigureAwait(false);
             var entries = entryReader.ReadEntries(image);
             var items = new List<IndexWorkItem>();
             foreach (var entry in entries)
@@ -51,7 +54,7 @@ internal static class DaaIndexWorkItems
                 items.Add(new IndexWorkItem(
                     normalized,
                     entry.SizeBytes,
-                    token => OpenEntryAsync(request, lookupPath, token),
+                    token => OpenEntryAsync(request, lookupPath, temporaryFiles, token),
                     ToOffset(entry.ModifiedUtc)));
             }
 
@@ -77,25 +80,27 @@ internal static class DaaIndexWorkItems
     }
 
     private static async Task<DaaImageStream> OpenForIndexingAsync(IndexWorkItemRequest request,
+        IPluginTemporaryFileService temporaryFiles,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(request.SourcePath) && File.Exists(request.SourcePath))
         {
-            return await DaaImageStream.OpenAsync(null, request.SourcePath, ownsSource: false, cancellationToken)
+            return await DaaImageStream.OpenAsync(null, request.SourcePath, ownsSource: false, temporaryFiles, cancellationToken)
                 .ConfigureAwait(false);
         }
 
         var source = await request.OpenSource(cancellationToken).ConfigureAwait(false);
-        return await DaaImageStream.OpenAsync(source, null, ownsSource: true, cancellationToken)
+        return await DaaImageStream.OpenAsync(source, null, ownsSource: true, temporaryFiles, cancellationToken)
             .ConfigureAwait(false);
     }
 
     private static async Task<Stream> OpenEntryAsync(
         IndexWorkItemRequest request,
         string lookupPath,
+        IPluginTemporaryFileService temporaryFiles,
         CancellationToken cancellationToken)
     {
-        var image = await OpenForIndexingAsync(request, cancellationToken).ConfigureAwait(false);
+        var image = await OpenForIndexingAsync(request, temporaryFiles, cancellationToken).ConfigureAwait(false);
         CDReader? reader = null;
         Stream? content = null;
         try

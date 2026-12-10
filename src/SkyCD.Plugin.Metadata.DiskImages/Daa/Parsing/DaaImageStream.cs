@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Models;
-using SkyCD.Plugin.Storage;
+using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Daa.Parsing;
 
@@ -94,43 +94,40 @@ internal sealed class DaaImageStream : Stream
         Stream? source,
         string? sourcePath,
         bool ownsSource,
+        IPluginTemporaryFileService temporaryFiles,
         CancellationToken cancellationToken)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         var ownedStreams = new List<Stream>();
         var segments = new List<DaaCompressedSource.Segment>();
-        ArchiveExtractionWorkspace? temporarySource = null;
+        IPluginTemporaryFileLease? temporarySource = null;
 
-        Stream first;
-        if (!string.IsNullOrWhiteSpace(sourcePath) && File.Exists(sourcePath))
+        if (ownsSource && source is not null)
         {
-            first = OpenVolume(sourcePath);
-            ownedStreams.Add(first);
-        }
-        else
-        {
-            if (source is null)
-            {
-                throw new DaaDamagedImageException("no source stream is available");
-            }
-
-            first = source;
-            if (!first.CanSeek)
-            {
-                temporarySource = new ArchiveExtractionWorkspace("daa");
-                first = await BufferToTemporaryFileAsync(first, temporarySource.GetPath("image.daa"), cancellationToken)
-                    .ConfigureAwait(false);
-                ownedStreams.Add(first);
-            }
-            else if (ownsSource)
-            {
-                ownedStreams.Add(first);
-            }
+            ownedStreams.Add(source);
         }
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            Stream first;
+            if (!string.IsNullOrWhiteSpace(sourcePath) && File.Exists(sourcePath))
+            {
+                first = OpenVolume(sourcePath);
+                ownedStreams.Add(first);
+            }
+            else
+            {
+                first = source ?? throw new DaaDamagedImageException("no source stream is available");
+                if (!first.CanSeek)
+                {
+                    temporarySource = await temporaryFiles.CopyFromAsync(first, "image.daa", cancellationToken)
+                        .ConfigureAwait(false);
+                    first = OpenVolume(temporarySource.Path);
+                    ownedStreams.Add(first);
+                }
+            }
+
             var header = ReadHeader(first, isContinuation: false);
             if (header.Version != SupportedVersion)
             {
@@ -525,40 +522,4 @@ internal sealed class DaaImageStream : Stream
 
     private static Stream OpenVolume(string path) =>
         new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81_920, FileOptions.RandomAccess);
-
-    private static async Task<Stream> BufferToTemporaryFileAsync(
-        Stream source,
-        string path,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await NonSeekableSourceBuffer.BufferAsync(source, path, cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception)
-        {
-            TryDeleteFile(path);
-            throw;
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-            {
-                File.SetAttributes(path, FileAttributes.Normal);
-                File.Delete(path);
-            }
-        }
-        catch (IOException)
-        {
-            // Best-effort cleanup.
-        }
-        catch (UnauthorizedAccessException)
-        {
-            // Best-effort cleanup.
-        }
-    }
 }

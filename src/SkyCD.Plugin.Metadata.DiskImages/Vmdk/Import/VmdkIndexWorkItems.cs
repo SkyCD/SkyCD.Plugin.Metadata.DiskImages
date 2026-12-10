@@ -9,7 +9,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Vmdk.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Vmdk.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
-using SkyCD.Plugin.Storage;
+using SkyCD.SDK.Services;
 
 using SkyCD.SDK.Capabilities.Logging;
 
@@ -22,15 +22,18 @@ namespace SkyCD.Plugin.Metadata.DiskImages.Vmdk.Import;
 /// </summary>
 internal static class VmdkIndexWorkItems
 {
+    private const int CopyBufferBytes = 81_920;
+
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
+        IPluginTemporaryFileService temporaryFiles,
         CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
 
-        var workspace = new ArchiveExtractionWorkspace("vmdk");
+        var workspace = temporaryFiles.CreateDirectory();
 
         VmdkImage? image = null;
         var gate = new SemaphoreSlim(1, 1);
@@ -64,8 +67,7 @@ internal static class VmdkIndexWorkItems
             image = null;
             return new IndexWorkItemSet(items, () =>
             {
-                openedImage.Dispose();
-                workspace.Dispose();
+                Cleanup(openedImage, workspace);
                 return ValueTask.CompletedTask;
             });
         }
@@ -114,19 +116,19 @@ internal static class VmdkIndexWorkItems
     private static async Task<Stream> ExtractAsync(
         VmdkImage image,
         VmdkFileEntry entry,
-        ArchiveExtractionWorkspace workspace,
+        IPluginTemporaryDirectoryLease workspace,
         SemaphoreSlim gate,
         long maxEntryBytes,
         CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var path = workspace.GetPath($"entry-{Guid.NewGuid():N}.tmp");
         FileStream? output = null;
 
         try
         {
+            var path = workspace.GetFilePath($"entry-{Guid.NewGuid():N}.tmp");
             output = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
-                NonSeekableSourceBuffer.CopyBufferBytes,
+                CopyBufferBytes,
                 FileOptions.Asynchronous | FileOptions.SequentialScan | FileOptions.DeleteOnClose);
             using var input = image.OpenEntry(entry);
             await CopyBoundedAsync(input, output, maxEntryBytes, cancellationToken).ConfigureAwait(false);
@@ -158,7 +160,7 @@ internal static class VmdkIndexWorkItems
         long maxBytes,
         CancellationToken cancellationToken)
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(NonSeekableSourceBuffer.CopyBufferBytes);
+        var buffer = ArrayPool<byte>.Shared.Rent(CopyBufferBytes);
         try
         {
             long written = 0;
@@ -185,10 +187,16 @@ internal static class VmdkIndexWorkItems
         exception is IOException or NotSupportedException or ArgumentException or UnauthorizedAccessException
             or NotImplementedException or InvalidOperationException or FormatException or OverflowException;
 
-    private static void Cleanup(VmdkImage? image, ArchiveExtractionWorkspace workspace)
+    private static void Cleanup(VmdkImage? image, IPluginTemporaryDirectoryLease workspace)
     {
-        image?.Dispose();
-        workspace.Dispose();
+        try
+        {
+            image?.Dispose();
+        }
+        finally
+        {
+            workspace.Dispose();
+        }
     }
 
     private sealed class ExtractionBudget
