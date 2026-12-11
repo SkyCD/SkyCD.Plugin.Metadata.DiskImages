@@ -11,6 +11,8 @@ namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
 public sealed class OpticalImagePathTests
 {
+    private readonly TestTemporaryFileService temporaryFiles = new();
+
     [Theory]
     [InlineData(false, true, "nested/Example.cs")]
     [InlineData(true, true, "nested/Example.cs")]
@@ -35,7 +37,7 @@ public sealed class OpticalImagePathTests
             await File.WriteAllBytesAsync(path, image.ToArray());
         }
 
-        await using var entries = await new DiskImagesIndexPlugin().GetWorkItemsAsync(new IndexWorkItemRequest
+        await using var entries = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(new IndexWorkItemRequest
         {
             FileName = Path.GetFileName(path),
             SizeBytes = new FileInfo(path).Length,

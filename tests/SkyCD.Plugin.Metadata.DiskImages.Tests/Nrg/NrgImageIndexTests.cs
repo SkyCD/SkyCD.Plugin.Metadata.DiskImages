@@ -13,12 +13,14 @@ namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
 public sealed class NrgImageIndexTests
 {
+    private readonly TestTemporaryFileService temporaryFiles = new();
+
     [Fact]
     public async Task GetWorkItemsAsync_ListsStoredFiles_AndDeletesTemporaryFileOnDispose()
     {
         using var image = CreateImage();
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
 
         Assert.Equal(new[] { "ROOT/DEEP/FIXTURE.TXT", "ROOT/README.TXT" }, set.Items.Select(item => item.Name));
         var item = Assert.Single(set.Items, candidate => candidate.Name == "ROOT/DEEP/FIXTURE.TXT");
@@ -46,7 +48,7 @@ public sealed class NrgImageIndexTests
     {
         using var image = CreateImage(sectorSize, mode);
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
 
         var item = Assert.Single(set.Items, candidate => candidate.Name == "ROOT/README.TXT");
         await using var extracted = await item.OpenSource(CancellationToken.None);
@@ -59,7 +61,7 @@ public sealed class NrgImageIndexTests
     {
         using var image = CreateImage(trackPrefix: new byte[4096]);
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
 
         Assert.Equal(2, set.Items.Count);
         await set.DisposeAsync();
@@ -70,7 +72,7 @@ public sealed class NrgImageIndexTests
     {
         using var image = CreateImage(version: 1);
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
 
         var item = Assert.Single(set.Items, candidate => candidate.Name == "ROOT/README.TXT");
         await using var extracted = await item.OpenSource(CancellationToken.None);
@@ -83,7 +85,7 @@ public sealed class NrgImageIndexTests
     {
         using var broken = new MemoryStream(Encoding.UTF8.GetBytes("not an nrg image"));
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(broken, "broken.nrg"));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(broken, "broken.nrg"));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -94,7 +96,7 @@ public sealed class NrgImageIndexTests
     {
         using var image = CreateImage(sectorSize: 2352, mode: 0x0700);
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(image, "audio.nrg"));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(image, "audio.nrg"));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -105,7 +107,7 @@ public sealed class NrgImageIndexTests
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("plain text"));
 
-        var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(stream, "notes.txt"));
+        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(stream, "notes.txt"));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -119,14 +121,14 @@ public sealed class NrgImageIndexTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(image, "sample.nrg"), cancellation.Token));
+            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(image, "sample.nrg"), cancellation.Token));
     }
 
     [Fact]
     public async Task GetWorkItemsAsync_EntryOverLimit_IsSkipped_WhileSafeEntryIsReturned()
     {
         using var image = CreateImage();
-        var plugin = new DiskImagesIndexPlugin(new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8));
+        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8));
 
         var set = await plugin.GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
 
@@ -145,7 +147,7 @@ public sealed class NrgImageIndexTests
     public async Task GetWorkItemsAsync_MaxEntries_LimitsContributedItems()
     {
         using var image = CreateImage();
-        var plugin = new DiskImagesIndexPlugin(new DiskImageIndexLimits(MaxEntries: 1));
+        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 1));
 
         var set = await plugin.GetWorkItemsAsync(RequestFor(image, "sample.nrg"));
 
@@ -165,7 +167,7 @@ public sealed class NrgImageIndexTests
     public void Constructor_RejectsNonPositiveLimits(int maxEntries, long maxEntryBytes)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new DiskImagesIndexPlugin(new DiskImageIndexLimits(maxEntries, maxEntryBytes)));
+            new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(maxEntries, maxEntryBytes)));
     }
 
 

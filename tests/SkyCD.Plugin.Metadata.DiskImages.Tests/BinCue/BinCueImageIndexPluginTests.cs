@@ -17,6 +17,8 @@ namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
 public sealed class BinCueImageIndexTests
 {
+    private readonly TestTemporaryFileService temporaryFiles = new();
+
     [Fact]
     public void CueSheet_RejectsInvalidTimeStamp()
     {
@@ -41,7 +43,7 @@ public sealed class BinCueImageIndexTests
         var path = WriteCatalog(workspace.Root);
         var before = TemporaryEntryFiles();
 
-        await using var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(path));
+        await using var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(path));
 
         Assert.Equal(2, set.Items.Count(item => item.Name.EndsWith(".TXT", StringComparison.Ordinal)));
         var item = Assert.Single(set.Items, candidate => candidate.Name == "ROOT/DEEP/FIXTURE.TXT");
@@ -60,7 +62,7 @@ public sealed class BinCueImageIndexTests
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("plain text"));
 
-        await using var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(new IndexWorkItemRequest
+        await using var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(new IndexWorkItemRequest
         {
             FileName = "notes.txt",
             SizeBytes = stream.Length,
@@ -77,7 +79,7 @@ public sealed class BinCueImageIndexTests
         var sheetPath = Path.Combine(workspace.Root, "catalog.cue");
         await File.WriteAllTextAsync(sheetPath, BinCueTestImage.BuildSheet([("MODE1/2352", 0)]));
 
-        await using var set = await new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(sheetPath));
+        await using var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(sheetPath));
 
         Assert.Empty(set.Items);
     }
@@ -87,7 +89,7 @@ public sealed class BinCueImageIndexTests
     {
         using var workspace = new TestWorkspace();
         var path = WriteCatalog(workspace.Root);
-        var plugin = new DiskImagesIndexPlugin(new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8));
+        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8));
 
         await using var set = await plugin.GetWorkItemsAsync(RequestFor(path));
 
@@ -100,7 +102,7 @@ public sealed class BinCueImageIndexTests
     {
         using var workspace = new TestWorkspace();
         var path = WriteCatalog(workspace.Root);
-        var plugin = new DiskImagesIndexPlugin(new DiskImageIndexLimits(MaxEntries: 1));
+        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 1));
 
         await using var set = await plugin.GetWorkItemsAsync(RequestFor(path));
 
@@ -112,7 +114,7 @@ public sealed class BinCueImageIndexTests
     {
         using var workspace = new TestWorkspace();
         var path = WriteCatalog(workspace.Root);
-        var plugin = new DiskImagesIndexPlugin(new DiskImageIndexLimits(MaxTotalBytes: 20));
+        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxTotalBytes: 20));
 
         await using var set = await plugin.GetWorkItemsAsync(RequestFor(path));
 
@@ -129,7 +131,7 @@ public sealed class BinCueImageIndexTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin().GetWorkItemsAsync(RequestFor(path), cancellation.Token));
+            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(path), cancellation.Token));
     }
 
     [Theory]
@@ -138,7 +140,7 @@ public sealed class BinCueImageIndexTests
     public void Constructor_RejectsNonPositiveLimits(int maxEntries, long maxEntryBytes)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new DiskImagesIndexPlugin(new DiskImageIndexLimits(maxEntries, maxEntryBytes)));
+            new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(maxEntries, maxEntryBytes)));
     }
 
 

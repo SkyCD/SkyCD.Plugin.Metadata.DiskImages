@@ -9,7 +9,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Qcow2.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Qcow2.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
-using SkyCD.Plugin.Storage;
+using SkyCD.SDK.Services;
 
 using SkyCD.SDK.Capabilities.Logging;
 
@@ -22,15 +22,18 @@ namespace SkyCD.Plugin.Metadata.DiskImages.Qcow2.Import;
 /// </summary>
 internal static class Qcow2IndexWorkItems
 {
+    private const int CopyBufferBytes = 81_920;
+
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
+        IPluginTemporaryFileService temporaryFiles,
         CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
 
-        var workspace = new ArchiveExtractionWorkspace("qcow2");
+        var workspace = temporaryFiles.CreateDirectory();
 
         Qcow2Image? image = null;
         var gate = new SemaphoreSlim(1, 1);
@@ -64,8 +67,7 @@ internal static class Qcow2IndexWorkItems
             image = null;
             return new IndexWorkItemSet(items, () =>
             {
-                openedImage.Dispose();
-                workspace.Dispose();
+                Cleanup(openedImage, workspace);
                 return ValueTask.CompletedTask;
             });
         }
@@ -115,19 +117,19 @@ internal static class Qcow2IndexWorkItems
     private static async Task<Stream> ExtractAsync(
         Qcow2Image image,
         Qcow2FileEntry entry,
-        ArchiveExtractionWorkspace workspace,
+        IPluginTemporaryDirectoryLease workspace,
         SemaphoreSlim gate,
         long maxEntryBytes,
         CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var path = workspace.GetPath($"entry-{Guid.NewGuid():N}.tmp");
         FileStream? output = null;
 
         try
         {
+            var path = workspace.GetFilePath($"entry-{Guid.NewGuid():N}.tmp");
             output = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None,
-                NonSeekableSourceBuffer.CopyBufferBytes,
+                CopyBufferBytes,
                 FileOptions.Asynchronous | FileOptions.SequentialScan | FileOptions.DeleteOnClose);
             using var input = image.OpenEntry(entry);
             await CopyBoundedAsync(input, output, maxEntryBytes, cancellationToken).ConfigureAwait(false);
@@ -159,7 +161,7 @@ internal static class Qcow2IndexWorkItems
         long maxBytes,
         CancellationToken cancellationToken)
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(NonSeekableSourceBuffer.CopyBufferBytes);
+        var buffer = ArrayPool<byte>.Shared.Rent(CopyBufferBytes);
         try
         {
             long written = 0;
@@ -187,10 +189,16 @@ internal static class Qcow2IndexWorkItems
             or UnauthorizedAccessException or NotImplementedException or InvalidOperationException
             or FormatException or OverflowException;
 
-    private static void Cleanup(Qcow2Image? image, ArchiveExtractionWorkspace workspace)
+    private static void Cleanup(Qcow2Image? image, IPluginTemporaryDirectoryLease workspace)
     {
-        image?.Dispose();
-        workspace.Dispose();
+        try
+        {
+            image?.Dispose();
+        }
+        finally
+        {
+            workspace.Dispose();
+        }
     }
 
     private sealed class ExtractionBudget
