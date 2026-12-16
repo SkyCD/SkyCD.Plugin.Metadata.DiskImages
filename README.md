@@ -74,7 +74,3 @@ The plugin reads the file system inside each disk. Apple images also read HFS+; 
 
 - Format gate, per project: `dotnet format <project file> --verify-no-changes`.
 - The tests combine small checked-in image fixtures with synthetic images built in memory.
-
-## License
-
-[MIT](LICENSE). Bundled dependencies retain their own licenses.
