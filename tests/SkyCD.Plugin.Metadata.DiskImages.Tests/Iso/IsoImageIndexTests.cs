@@ -32,9 +32,9 @@ public sealed class IsoImageIndexTests
         var target = MetadataTarget.Text("catalog-sample.iso");
         var properties = new Dictionary<string, object>();
 
-        Assert.True(plugin.IsSupported(target, input, properties));
+        Assert.True(plugin.IsSupported(input));
         var result = await plugin.GatherAsync(target, properties, input, CancellationToken.None);
-        Assert.True(result.Succeeded);
+        Assert.False(result.Skipped);
         await using var set = Assert.IsType<IndexWorkItemSet>(queue.Items);
         Assert.Equal(["ROOT/DEEP/fixture.txt", "ROOT/README.md"], set.Items.Select(item => item.Name).Order());
 

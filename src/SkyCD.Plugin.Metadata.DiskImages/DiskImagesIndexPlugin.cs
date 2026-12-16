@@ -33,10 +33,8 @@ public sealed class DiskImagesIndexPlugin : IMetadataGatherer
 {
     public string SourceId => "skycd.diskimages";
     public string DisplayName => "Disk Images Index";
-    public MetadataGatheringScope Scopes => MetadataGatheringScope.Index;
 
-    public bool IsSupported(MetadataTarget target, MetadataGatheringInput input,
-        IDictionary<string, object> properties) => input.IndexSource is not null && input.IndexQueue is not null;
+    public bool IsSupported(MetadataGatheringInput input) => input.IndexSource is not null && input.IndexQueue is not null;
 
     Task<MetadataGatheringResult> IMetadataGatherer.GatherAsync(MetadataTarget target,
         IDictionary<string, object> properties, CancellationToken cancellationToken) =>
