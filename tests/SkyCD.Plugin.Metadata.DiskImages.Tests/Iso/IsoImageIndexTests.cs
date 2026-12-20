@@ -29,11 +29,10 @@ public sealed class IsoImageIndexTests
             IndexQueue = queue
         };
         var plugin = new DiskImagesIndexPlugin(temporaryFiles);
-        var target = MetadataTarget.Text("catalog-sample.iso");
         var properties = new Dictionary<string, object>();
 
         Assert.True(plugin.IsSupported(input));
-        var result = await plugin.GatherAsync(target, properties, input, CancellationToken.None);
+        var result = await plugin.GatherAsync(input, properties, CancellationToken.None);
         Assert.False(result.Skipped);
         await using var set = Assert.IsType<IndexWorkItemSet>(queue.Items);
         Assert.Equal(["ROOT/DEEP/fixture.txt", "ROOT/README.md"], set.Items.Select(item => item.Name).Order());
