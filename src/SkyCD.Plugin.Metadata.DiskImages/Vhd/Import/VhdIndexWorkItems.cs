@@ -9,9 +9,11 @@ using SkyCD.Plugin.Metadata.DiskImages.Vhd.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Vhd.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
-using SkyCD.SDK.FileSystem.Temporary;
 
 using Microsoft.Extensions.Logging;
+
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+using TemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Vhd.Import;
 
@@ -27,13 +29,13 @@ internal static class VhdIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        ITemporaryFileService temporaryFiles,
+        string? temporaryParentDirectory,
         CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
 
-        var workspace = temporaryFiles.CreateDirectory();
+        var workspace = FsDirectory.CreateTempDirectory("skycd-vhd-index-", temporaryParentDirectory);
 
         VhdImage? image = null;
         var gate = new SemaphoreSlim(1, 1);
@@ -117,7 +119,7 @@ internal static class VhdIndexWorkItems
     private static async Task<Stream> ExtractAsync(
         VhdImage image,
         VhdFileEntry entry,
-        ITemporaryDirectoryLease workspace,
+        TemporaryDirectory workspace,
         SemaphoreSlim gate,
         long maxEntryBytes,
         CancellationToken cancellationToken)
@@ -193,7 +195,7 @@ internal static class VhdIndexWorkItems
             or UnauthorizedAccessException or NotImplementedException or InvalidOperationException
             or FormatException or OverflowException;
 
-    private static void Cleanup(VhdImage? image, ITemporaryDirectoryLease workspace)
+    private static void Cleanup(VhdImage? image, TemporaryDirectory workspace)
     {
         try
         {

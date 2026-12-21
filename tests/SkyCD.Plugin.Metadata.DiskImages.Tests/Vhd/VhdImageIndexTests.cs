@@ -12,9 +12,9 @@ using SkyCD.Plugin.Metadata.DiskImages.Models;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
-public sealed class VhdImageIndexTests
+public sealed class VhdImageIndexTests : System.IDisposable
 {
-    private readonly TestTemporaryFileService temporaryFiles = new();
+    private readonly SkyCD.TestSupport.TestWorkspace temporaryWorkspace = new();
 
     [Theory]
     [InlineData("vhd")]
@@ -26,7 +26,7 @@ public sealed class VhdImageIndexTests
         var imagePath = directory.Write($"disk.{extension}", Build(extension, disk));
         var before = IndexDirectories();
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath));
 
         var indexDirectory = Assert.Single(IndexDirectories().Except(before));
         try
@@ -53,7 +53,7 @@ public sealed class VhdImageIndexTests
     public async Task GetWorkItemsAsync_SeekableStream_WithoutSourcePath_Works(string extension)
     {
         var disk = VhdTestImage.CreateFatVolume(("notes.txt", "stream"));
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(Build(extension, disk), $"disk.{extension}"));
 
         try
@@ -79,7 +79,7 @@ public sealed class VhdImageIndexTests
         var childPath = directory.Resolve($"child.{extension}");
         CreateDifferencing(parentPath, childPath);
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(childPath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(childPath));
 
         try
         {
@@ -105,7 +105,7 @@ public sealed class VhdImageIndexTests
         CreateDifferencing(parentPath, childPath);
         File.Delete(parentPath);
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(childPath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(childPath));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -122,7 +122,7 @@ public sealed class VhdImageIndexTests
         var childPath = childDirectory.Resolve($"child.{extension}");
         CreateDifferencing(parentPath, childPath);
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(childPath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(childPath));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -131,7 +131,7 @@ public sealed class VhdImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_DamagedImage_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(Encoding.UTF8.GetBytes("not a vhd image"), "disk.vhd"));
 
         Assert.Empty(set.Items);
@@ -144,7 +144,7 @@ public sealed class VhdImageIndexTests
         using var directory = TempVhdDirectory.Create();
         var disk = VhdTestImage.CreateFatVolume(("small.txt", "ok"), ("large.txt", new string('x', 64)));
         var imagePath = directory.Write("disk.vhd", VhdTestImage.BuildVhd(disk));
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
             MaxTotalBytes: 1024));
 
         var set = await plugin.GetWorkItemsAsync(RequestForPath(imagePath));
@@ -163,7 +163,7 @@ public sealed class VhdImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_NonVhdSource_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(Encoding.UTF8.GetBytes("plain text"), "notes.txt"));
 
         Assert.Empty(set.Items);
@@ -180,7 +180,7 @@ public sealed class VhdImageIndexTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath), cancellation.Token));
+            new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath), cancellation.Token));
     }
 
     private static byte[] Build(string extension, byte[] diskContent) =>
@@ -201,7 +201,7 @@ public sealed class VhdImageIndexTests
     private static void CreateDifferencing(string parentPath, string childPath) =>
         VhdTestImage.CreateVhdDifferencing(parentPath, childPath);
 
-    private string[] IndexDirectories() => temporaryFiles.ExistingDirectories;
+    private string[] IndexDirectories() => Directory.GetDirectories(temporaryWorkspace.Root);
 
     private static IndexWorkItemRequest RequestForPath(string imagePath) => new()
     {
@@ -225,4 +225,5 @@ public sealed class VhdImageIndexTests
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return await reader.ReadToEndAsync();
     }
+    public void Dispose() => temporaryWorkspace.Dispose();
 }

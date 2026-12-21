@@ -9,9 +9,11 @@ using SkyCD.Plugin.Metadata.DiskImages.Qcow2.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Qcow2.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
-using SkyCD.SDK.FileSystem.Temporary;
 
 using Microsoft.Extensions.Logging;
+
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+using TemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Qcow2.Import;
 
@@ -27,13 +29,13 @@ internal static class Qcow2IndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        ITemporaryFileService temporaryFiles,
+        string? temporaryParentDirectory,
         CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
 
-        var workspace = temporaryFiles.CreateDirectory();
+        var workspace = FsDirectory.CreateTempDirectory("skycd-qcow2-index-", temporaryParentDirectory);
 
         Qcow2Image? image = null;
         var gate = new SemaphoreSlim(1, 1);
@@ -117,7 +119,7 @@ internal static class Qcow2IndexWorkItems
     private static async Task<Stream> ExtractAsync(
         Qcow2Image image,
         Qcow2FileEntry entry,
-        ITemporaryDirectoryLease workspace,
+        TemporaryDirectory workspace,
         SemaphoreSlim gate,
         long maxEntryBytes,
         CancellationToken cancellationToken)
@@ -189,7 +191,7 @@ internal static class Qcow2IndexWorkItems
             or UnauthorizedAccessException or NotImplementedException or InvalidOperationException
             or FormatException or OverflowException;
 
-    private static void Cleanup(Qcow2Image? image, ITemporaryDirectoryLease workspace)
+    private static void Cleanup(Qcow2Image? image, TemporaryDirectory workspace)
     {
         try
         {
