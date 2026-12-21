@@ -13,9 +13,9 @@ using SkyCD.Plugin.Metadata.DiskImages.Models;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
-public sealed class CcdImageIndexTests
+public sealed class CcdImageIndexTests : System.IDisposable
 {
-    private readonly TestTemporaryFileService temporaryFiles = new();
+    private readonly SkyCD.TestSupport.TestWorkspace temporaryWorkspace = new();
 
     [Fact]
     public async Task GetWorkItemsAsync_ListsContainedFiles_AndOpensTheirContent()
@@ -24,7 +24,7 @@ public sealed class CcdImageIndexTests
         var path = WriteCatalog(workspace.Root);
         var before = TemporaryEntryFiles();
 
-        await using var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(path));
+        await using var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestFor(path));
 
         Assert.Equal(2, set.Items.Count(item => item.Name.EndsWith(".TXT", StringComparison.Ordinal)));
         var item = Assert.Single(set.Items, candidate => candidate.Name == "ROOT/DEEP/FIXTURE.TXT");
@@ -43,7 +43,7 @@ public sealed class CcdImageIndexTests
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("plain text"));
 
-        await using var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(new IndexWorkItemRequest
+        await using var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(new IndexWorkItemRequest
         {
             FileName = "notes.txt",
             SizeBytes = stream.Length,
@@ -60,7 +60,7 @@ public sealed class CcdImageIndexTests
         var descriptorPath = Path.Combine(workspace.Root, "catalog.ccd");
         await File.WriteAllTextAsync(descriptorPath, CcdTestImage.BuildDescriptor([("MODE1/2352", 0)]));
 
-        await using var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(descriptorPath));
+        await using var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestFor(descriptorPath));
 
         Assert.Empty(set.Items);
     }
@@ -70,7 +70,7 @@ public sealed class CcdImageIndexTests
     {
         using var workspace = new TestWorkspace();
         var path = WriteCatalog(workspace.Root);
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8));
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8));
 
         await using var set = await plugin.GetWorkItemsAsync(RequestFor(path));
 
@@ -83,7 +83,7 @@ public sealed class CcdImageIndexTests
     {
         using var workspace = new TestWorkspace();
         var path = WriteCatalog(workspace.Root);
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 1));
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntries: 1));
 
         await using var set = await plugin.GetWorkItemsAsync(RequestFor(path));
 
@@ -95,7 +95,7 @@ public sealed class CcdImageIndexTests
     {
         using var workspace = new TestWorkspace();
         var path = WriteCatalog(workspace.Root);
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxTotalBytes: 20));
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxTotalBytes: 20));
 
         await using var set = await plugin.GetWorkItemsAsync(RequestFor(path));
 
@@ -112,7 +112,7 @@ public sealed class CcdImageIndexTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(path), cancellation.Token));
+            new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestFor(path), cancellation.Token));
     }
 
     [Theory]
@@ -121,7 +121,7 @@ public sealed class CcdImageIndexTests
     public void Constructor_RejectsNonPositiveLimits(int maxEntries, long maxEntryBytes)
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(maxEntries, maxEntryBytes)));
+            new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(maxEntries, maxEntryBytes)));
     }
 
 
@@ -168,4 +168,5 @@ public sealed class CcdImageIndexTests
         {
         }
     }
+    public void Dispose() => temporaryWorkspace.Dispose();
 }

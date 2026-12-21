@@ -9,9 +9,11 @@ using SkyCD.Plugin.Metadata.DiskImages.Dmg.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Dmg.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
-using SkyCD.SDK.FileSystem.Temporary;
 
 using Microsoft.Extensions.Logging;
+
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+using TemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Dmg.Import;
 
@@ -27,13 +29,13 @@ internal static class DmgIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        ITemporaryFileService temporaryFiles,
+        string? temporaryParentDirectory,
         CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         limits.Validate();
 
-        var workspace = temporaryFiles.CreateDirectory();
+        var workspace = FsDirectory.CreateTempDirectory("skycd-dmg-index-", temporaryParentDirectory);
 
         DmgImage? image = null;
         var gate = new SemaphoreSlim(1, 1);
@@ -117,7 +119,7 @@ internal static class DmgIndexWorkItems
     private static async Task<Stream> ExtractAsync(
         DmgImage image,
         DmgFileEntry entry,
-        ITemporaryDirectoryLease workspace,
+        TemporaryDirectory workspace,
         SemaphoreSlim gate,
         long maxEntryBytes,
         CancellationToken cancellationToken)
@@ -189,7 +191,7 @@ internal static class DmgIndexWorkItems
             or UnauthorizedAccessException or NotImplementedException or InvalidOperationException
             or FormatException or OverflowException;
 
-    private static void Cleanup(DmgImage? image, ITemporaryDirectoryLease workspace)
+    private static void Cleanup(DmgImage? image, TemporaryDirectory workspace)
     {
         try
         {

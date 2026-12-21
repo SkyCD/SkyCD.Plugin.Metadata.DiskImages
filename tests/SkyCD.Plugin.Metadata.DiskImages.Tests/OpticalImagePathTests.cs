@@ -9,9 +9,9 @@ using Xunit;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
-public sealed class OpticalImagePathTests
+public sealed class OpticalImagePathTests : System.IDisposable
 {
-    private readonly TestTemporaryFileService temporaryFiles = new();
+    private readonly SkyCD.TestSupport.TestWorkspace temporaryWorkspace = new();
 
     [Theory]
     [InlineData(false, true, "nested/Example.cs")]
@@ -37,7 +37,7 @@ public sealed class OpticalImagePathTests
             await File.WriteAllBytesAsync(path, image.ToArray());
         }
 
-        await using var entries = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(new IndexWorkItemRequest
+        await using var entries = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(new IndexWorkItemRequest
         {
             FileName = Path.GetFileName(path),
             SizeBytes = new FileInfo(path).Length,
@@ -51,4 +51,5 @@ public sealed class OpticalImagePathTests
         using var reader = new StreamReader(source);
         Assert.Equal(expectedContent, await reader.ReadToEndAsync());
     }
+    public void Dispose() => temporaryWorkspace.Dispose();
 }

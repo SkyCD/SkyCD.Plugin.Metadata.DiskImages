@@ -104,6 +104,15 @@
           "System.Diagnostics.DiagnosticSource": "11.0.0"
         }
       },
+      "SkyCD.IO.FileSystem": {
+        "type": "Direct",
+        "requested": "[1.6.0, 1.6.0]",
+        "resolved": "1.6.0",
+        "contentHash": "+9jnMit2+hVi5RFr01gv3c6PP6lRxs07G4csVWygCD5YB3cpUhHk/6KAVDiiUYT0mgjzgS1jIbMGTl4zxHBYQA==",
+        "dependencies": {
+          "GirCore.Gio-2.0": "[0.8.1]"
+        }
+      },
       "SkyCD.SDK": {
         "type": "Direct",
         "requested": "[3.0.0-alpha.121, 3.0.0-alpha.121]",
@@ -157,14 +166,6 @@
         "type": "Transitive",
         "resolved": "11.0.0",
         "contentHash": "a2c4Kp55miXT6G+DSb75pczXQJHgNMzPyZEyMxrrKxuQrgvctcDWJWD9fVe/uGbQdu4Z0c3B7AVKp1DXmD64nQ=="
-      },
-      "SkyCD.IO.FileSystem": {
-        "type": "Transitive",
-        "resolved": "1.4.0",
-        "contentHash": "rfsDyJUfwpjYhWqoYyPvF5E5MZve3UgkpkMp9OELxEICUmlCyKMcapbGS9ty3BBOuMW8heVb9sL6cX6CZm/fyQ==",
-        "dependencies": {
-          "GirCore.Gio-2.0": "[0.8.1]"
-        }
       },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",

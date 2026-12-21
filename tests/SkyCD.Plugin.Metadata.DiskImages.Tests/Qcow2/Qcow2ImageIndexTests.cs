@@ -12,9 +12,9 @@ using SkyCD.Plugin.Metadata.DiskImages.Models;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
-public sealed class Qcow2ImageIndexTests
+public sealed class Qcow2ImageIndexTests : System.IDisposable
 {
-    private readonly TestTemporaryFileService temporaryFiles = new();
+    private readonly SkyCD.TestSupport.TestWorkspace temporaryWorkspace = new();
 
     [Fact]
     public async Task GetWorkItemsAsync_ListsContainedFiles_WithoutExtractingAny()
@@ -24,7 +24,7 @@ public sealed class Qcow2ImageIndexTests
         var imagePath = directory.Write("disk.qcow2", Qcow2TestImage.Build(disk));
         var before = IndexDirectories();
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath));
 
         var indexDirectory = Assert.Single(IndexDirectories().Except(before));
         try
@@ -52,7 +52,7 @@ public sealed class Qcow2ImageIndexTests
         var disk = Qcow2TestImage.CreateFatDisk(("notes.txt", "compressed payload"));
         var imagePath = directory.Write("disk.qcow2", Qcow2TestImage.Build(disk, compress: true));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath));
 
         try
         {
@@ -69,7 +69,7 @@ public sealed class Qcow2ImageIndexTests
     public async Task GetWorkItemsAsync_SeekableStream_WithoutSourcePath_Works()
     {
         var disk = Qcow2TestImage.CreateFatDisk(("notes.txt", "stream"));
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(Qcow2TestImage.Build(disk)));
 
         try
@@ -92,7 +92,7 @@ public sealed class Qcow2ImageIndexTests
         var overlayPath = directory.Write("overlay.qcow2",
             Qcow2TestImage.BuildOverlay(disk.Length, "base.qcow2"));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(overlayPath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(overlayPath));
 
         try
         {
@@ -115,7 +115,7 @@ public sealed class Qcow2ImageIndexTests
         var overlayPath = directory.Write("overlay.qcow2",
             Qcow2TestImage.BuildOverlay(disk.Length, "../base.qcow2"));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(overlayPath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(overlayPath));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -129,7 +129,7 @@ public sealed class Qcow2ImageIndexTests
         var overlayPath = directory.Write("overlay.qcow2",
             Qcow2TestImage.BuildOverlay(disk.Length, "missing.qcow2"));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(overlayPath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(overlayPath));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -140,7 +140,7 @@ public sealed class Qcow2ImageIndexTests
     {
         var disk = Qcow2TestImage.CreateFatDisk(("notes.txt", "secret"));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(Qcow2TestImage.Build(disk, cryptMethod: 1)));
 
         Assert.Empty(set.Items);
@@ -150,7 +150,7 @@ public sealed class Qcow2ImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_DamagedImage_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(Encoding.UTF8.GetBytes("not a qcow2 image")));
 
         Assert.Empty(set.Items);
@@ -163,7 +163,7 @@ public sealed class Qcow2ImageIndexTests
         using var directory = TempQcow2Directory.Create();
         var disk = Qcow2TestImage.CreateFatDisk(("small.txt", "ok"), ("large.txt", new string('x', 64)));
         var imagePath = directory.Write("disk.qcow2", Qcow2TestImage.Build(disk));
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
             MaxTotalBytes: 1024));
 
         var set = await plugin.GetWorkItemsAsync(RequestForPath(imagePath));
@@ -182,7 +182,7 @@ public sealed class Qcow2ImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_NonQcow2Source_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(Encoding.UTF8.GetBytes("plain text"), "notes.txt"));
 
         Assert.Empty(set.Items);
@@ -199,10 +199,10 @@ public sealed class Qcow2ImageIndexTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath), cancellation.Token));
+            new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath), cancellation.Token));
     }
 
-    private string[] IndexDirectories() => temporaryFiles.ExistingDirectories;
+    private string[] IndexDirectories() => Directory.GetDirectories(temporaryWorkspace.Root);
 
     private static IndexWorkItemRequest RequestForPath(string imagePath) => new()
     {
@@ -226,4 +226,5 @@ public sealed class Qcow2ImageIndexTests
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return await reader.ReadToEndAsync();
     }
+    public void Dispose() => temporaryWorkspace.Dispose();
 }

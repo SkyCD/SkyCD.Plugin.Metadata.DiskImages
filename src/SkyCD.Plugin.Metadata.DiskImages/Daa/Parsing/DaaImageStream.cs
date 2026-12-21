@@ -9,7 +9,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Models;
-using SkyCD.SDK.FileSystem.Temporary;
+
+using FsDirectory = SkyCD.IO.FileSystem.Directory;
+using FsFile = SkyCD.IO.FileSystem.File;
+using TemporaryDirectory = SkyCD.IO.FileSystem.TemporaryDirectory;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Daa.Parsing;
 
@@ -94,12 +97,12 @@ internal sealed class DaaImageStream : Stream
         Stream? source,
         string? sourcePath,
         bool ownsSource,
-        ITemporaryFileService temporaryFiles,
+        string? temporaryParentDirectory,
         CancellationToken cancellationToken)
     {
         var ownedStreams = new List<Stream>();
         var segments = new List<DaaCompressedSource.Segment>();
-        ITemporaryFileLease? temporarySource = null;
+        TemporaryDirectory? temporarySource = null;
 
         if (ownsSource && source is not null)
         {
@@ -121,10 +124,10 @@ internal sealed class DaaImageStream : Stream
                 first = source ?? throw new DaaDamagedImageException("no source stream is available");
                 if (!first.CanSeek)
                 {
-                    temporarySource = await temporaryFiles.CopyFromAsync(first, "image.daa", cancellationToken)
+                    temporarySource = FsDirectory.CreateTempDirectory("skycd-daa-buffer-", temporaryParentDirectory);
+                    var buffered = await FsFile.CopyToTempFileAsync(first, temporarySource.GetFilePath("image.daa"), cancellationToken)
                         .ConfigureAwait(false);
-                    first = OpenVolume(temporarySource.Path);
-                    ownedStreams.Add(first);
+                    first = buffered.Stream;
                 }
             }
 

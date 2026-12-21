@@ -12,9 +12,9 @@ using SkyCD.Plugin.Metadata.DiskImages.Models;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
-public sealed class VdiImageIndexTests
+public sealed class VdiImageIndexTests : System.IDisposable
 {
-    private readonly TestTemporaryFileService temporaryFiles = new();
+    private readonly SkyCD.TestSupport.TestWorkspace temporaryWorkspace = new();
 
     [Fact]
     public void Fixture_IsTheCommittedCatalogImage()
@@ -33,7 +33,7 @@ public sealed class VdiImageIndexTests
         var imagePath = directory.Write("disk.vdi", Build(disk, fixedImage));
         var before = IndexDirectories();
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath));
 
         var indexDirectory = Assert.Single(IndexDirectories().Except(before));
         try
@@ -63,7 +63,7 @@ public sealed class VdiImageIndexTests
         var imagePath = directory.Write("disk.vdi", VdiTestImage.BuildDynamic(disk));
         var before = IndexDirectories();
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath));
 
         var indexDirectory = Assert.Single(IndexDirectories().Except(before));
         try
@@ -90,7 +90,7 @@ public sealed class VdiImageIndexTests
     {
         var disk = VdiTestImage.CreateFatVolume(("notes.txt", "stream"));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(VdiTestImage.BuildDynamic(disk), "disk.vdi"));
 
         try
@@ -116,7 +116,7 @@ public sealed class VdiImageIndexTests
             OpenSource = _ => Task.FromResult<Stream>(new ForwardOnlyStream(VdiTestImage.BuildDynamic(disk)))
         };
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(request);
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(request);
 
         try
         {
@@ -132,7 +132,7 @@ public sealed class VdiImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_SnapshotLayer_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(VdiTestImage.BuildWithHeader(imageFlags: 0x1), "snapshot.vdi"));
 
         Assert.Empty(set.Items);
@@ -142,7 +142,7 @@ public sealed class VdiImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_EncryptedImage_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(VdiTestImage.BuildWithHeader(imageFlags: 0x4), "encrypted.vdi"));
 
         Assert.Empty(set.Items);
@@ -154,7 +154,7 @@ public sealed class VdiImageIndexTests
     [InlineData("")]
     public async Task GetWorkItemsAsync_UnrecognizedContent_ReturnsEmptySet(string content)
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(Encoding.UTF8.GetBytes(content), "disk.vdi"));
 
         Assert.Empty(set.Items);
@@ -171,7 +171,7 @@ public sealed class VdiImageIndexTests
         var imagePath = directory.Write("disk.vdi", truncated);
         var before = IndexDirectories();
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -181,7 +181,7 @@ public sealed class VdiImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_UnsupportedHeaderVersion_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(VdiTestImage.BuildWithHeader(imageFlags: 0, version: 0x0001_0009), "future.vdi"));
 
         Assert.Empty(set.Items);
@@ -191,7 +191,7 @@ public sealed class VdiImageIndexTests
     [Fact]
     public async Task GetWorkItemsAsync_UnsupportedSectorSize_ReturnsEmptySet()
     {
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(
             RequestForStream(VdiTestImage.BuildWithSectorSize(2048), "odd-sector.vdi"));
 
         Assert.Empty(set.Items);
@@ -204,7 +204,7 @@ public sealed class VdiImageIndexTests
         using var directory = TempVdiDirectory.Create();
         var disk = VdiTestImage.CreateFatVolume(("SMALL.TXT", "ok"), ("LARGE.TXT", new string('x', 64)));
         var imagePath = directory.Write("disk.vdi", VdiTestImage.BuildDynamic(disk));
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
             MaxTotalBytes: 1024));
 
         var set = await plugin.GetWorkItemsAsync(RequestForPath(imagePath));
@@ -226,7 +226,7 @@ public sealed class VdiImageIndexTests
         using var directory = TempVdiDirectory.Create();
         var disk = VdiTestImage.CreateFatVolume(("a.txt", "aaaa"), ("b.txt", "bbbb"), ("c.txt", "cccc"));
         var imagePath = directory.Write("disk.vdi", VdiTestImage.BuildDynamic(disk));
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 1024,
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 1024,
             MaxTotalBytes: 8));
 
         var set = await plugin.GetWorkItemsAsync(RequestForPath(imagePath));
@@ -249,7 +249,7 @@ public sealed class VdiImageIndexTests
         var imagePath = directory.Write("disk.vdi", VdiTestImage.BuildDynamic(disk));
         var before = IndexDirectories();
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath));
 
         var indexDirectory = Assert.Single(IndexDirectories().Except(before));
         try
@@ -278,7 +278,7 @@ public sealed class VdiImageIndexTests
         var before = IndexDirectories();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath), cancellation.Token));
+            new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath), cancellation.Token));
 
         Assert.Empty(IndexDirectories().Except(before));
     }
@@ -290,7 +290,7 @@ public sealed class VdiImageIndexTests
         var disk = VdiTestImage.CreateFatVolume(("SAFE.TXT", "safe"));
         var imagePath = directory.Write("disk.vdi", VdiTestImage.BuildDynamic(disk));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(imagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(imagePath));
 
         try
         {
@@ -309,7 +309,7 @@ public sealed class VdiImageIndexTests
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Vdi", "catalog.vdi");
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(path));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(path));
 
         try
         {
@@ -326,7 +326,7 @@ public sealed class VdiImageIndexTests
     private static byte[] Build(byte[] diskContent, bool fixedImage) =>
         fixedImage ? VdiTestImage.BuildFixed(diskContent) : VdiTestImage.BuildDynamic(diskContent);
 
-    private string[] IndexDirectories() => temporaryFiles.ExistingDirectories;
+    private string[] IndexDirectories() => Directory.GetDirectories(temporaryWorkspace.Root);
 
     private static IndexWorkItemRequest RequestForPath(string imagePath) => new()
     {
@@ -395,4 +395,5 @@ public sealed class VdiImageIndexTests
 
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
+    public void Dispose() => temporaryWorkspace.Dispose();
 }

@@ -19,7 +19,6 @@ using SkyCD.Plugin.Metadata.DiskImages.Vhd.Import;
 using SkyCD.Plugin.Metadata.DiskImages.Vmdk.Import;
 
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.FileSystem.Temporary;
 
 namespace SkyCD.Plugin.Metadata.DiskImages;
 
@@ -51,20 +50,20 @@ public sealed class DiskImagesIndexPlugin : IMetadataGathererCapability
 
     private readonly ILogger? logger;
 
-    private readonly ITemporaryFileService temporaryFiles;
+    private readonly string? temporaryParentDirectory;
 
-    public DiskImagesIndexPlugin(ITemporaryFileService temporaryFiles, ILogger? logger = null)
-        : this(temporaryFiles, DiskImageIndexLimits.Default)
+    public DiskImagesIndexPlugin(ILogger? logger = null)
+        : this(null, DiskImageIndexLimits.Default)
     {
         this.logger = logger;
     }
 
-    internal DiskImagesIndexPlugin(ITemporaryFileService temporaryFiles, DiskImageIndexLimits limits)
+    internal DiskImagesIndexPlugin(string? temporaryParentDirectory, DiskImageIndexLimits? limits = null)
     {
-        ArgumentNullException.ThrowIfNull(limits);
+        limits ??= DiskImageIndexLimits.Default;
         limits.Validate();
         this.limits = limits;
-        this.temporaryFiles = temporaryFiles ?? throw new ArgumentNullException(nameof(temporaryFiles));
+        this.temporaryParentDirectory = temporaryParentDirectory;
     }
 
     public Task<IndexWorkItemSet> GetWorkItemsAsync(IndexWorkItemRequest request,
@@ -84,7 +83,7 @@ public sealed class DiskImagesIndexPlugin : IMetadataGathererCapability
 
         if (string.Equals(Path.GetExtension(request.FileName), ".daa", StringComparison.OrdinalIgnoreCase))
         {
-            return DaaIndexWorkItems.CreateAsync(request, temporaryFiles, cancellationToken, logger);
+            return DaaIndexWorkItems.CreateAsync(request, temporaryParentDirectory, cancellationToken, logger);
         }
 
         if (Matches(request, ".cue"))
@@ -104,27 +103,27 @@ public sealed class DiskImagesIndexPlugin : IMetadataGathererCapability
 
         if (Matches(request, ".dmg"))
         {
-            return DmgIndexWorkItems.CreateAsync(request, limits, temporaryFiles, cancellationToken, logger);
+            return DmgIndexWorkItems.CreateAsync(request, limits, temporaryParentDirectory, cancellationToken, logger);
         }
 
         if (Matches(request, ".qcow2"))
         {
-            return Qcow2IndexWorkItems.CreateAsync(request, limits, temporaryFiles, cancellationToken, logger);
+            return Qcow2IndexWorkItems.CreateAsync(request, limits, temporaryParentDirectory, cancellationToken, logger);
         }
 
         if (Matches(request, ".vdi"))
         {
-            return VdiIndexWorkItems.CreateAsync(request, limits, temporaryFiles, cancellationToken, logger);
+            return VdiIndexWorkItems.CreateAsync(request, limits, temporaryParentDirectory, cancellationToken, logger);
         }
 
         if (Matches(request, ".vhd") || Matches(request, ".vhdx"))
         {
-            return VhdIndexWorkItems.CreateAsync(request, limits, temporaryFiles, cancellationToken, logger);
+            return VhdIndexWorkItems.CreateAsync(request, limits, temporaryParentDirectory, cancellationToken, logger);
         }
 
         if (Matches(request, ".vmdk"))
         {
-            return VmdkIndexWorkItems.CreateAsync(request, limits, temporaryFiles, cancellationToken, logger);
+            return VmdkIndexWorkItems.CreateAsync(request, limits, temporaryParentDirectory, cancellationToken, logger);
         }
 
         return Task.FromResult(IndexWorkItemSet.Empty);

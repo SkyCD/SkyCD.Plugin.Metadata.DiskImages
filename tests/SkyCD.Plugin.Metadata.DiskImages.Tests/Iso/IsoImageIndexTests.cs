@@ -14,9 +14,9 @@ using SkyCD.Plugin.Metadata.DiskImages.Models;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
-public sealed class IsoImageIndexTests
+public sealed class IsoImageIndexTests : System.IDisposable
 {
-    private readonly TestTemporaryFileService temporaryFiles = new();
+    private readonly SkyCD.TestSupport.TestWorkspace temporaryWorkspace = new();
 
     [Fact]
     public async Task GatherAsync_ReturnsFiles_AndExtractionDeletesTempFile()
@@ -28,7 +28,7 @@ public sealed class IsoImageIndexTests
             IndexSource = RequestFor(fixture, "catalog-sample.iso"),
             IndexQueue = queue
         };
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles);
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root);
         var properties = new Dictionary<string, object>();
 
         Assert.True(plugin.IsSupported(input));
@@ -58,7 +58,7 @@ public sealed class IsoImageIndexTests
     public async Task GetWorkItemsAsync_EntryOverLimit_IsSkipped()
     {
         using var fixture = File.OpenRead(IsoImageIndexPluginTests.FixturePath("catalog-sample.iso"));
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntryBytes: 10));
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntryBytes: 10));
 
         var set = await plugin.GetWorkItemsAsync(RequestFor(fixture, "catalog-sample.iso"));
 
@@ -77,7 +77,7 @@ public sealed class IsoImageIndexTests
     public async Task GetWorkItemsAsync_MaxEntries_CapsContributedItems()
     {
         using var fixture = File.OpenRead(IsoImageIndexPluginTests.FixturePath("catalog-sample.iso"));
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 1));
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntries: 1));
 
         var set = await plugin.GetWorkItemsAsync(RequestFor(fixture, "catalog-sample.iso"));
 
@@ -96,7 +96,7 @@ public sealed class IsoImageIndexTests
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("plain text"));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(stream, "notes.txt"));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestFor(stream, "notes.txt"));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -107,7 +107,7 @@ public sealed class IsoImageIndexTests
     {
         using var stream = new MemoryStream(new byte[64 * 1024]);
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(stream, "notes.iso"));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestFor(stream, "notes.iso"));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -121,7 +121,7 @@ public sealed class IsoImageIndexTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestFor(fixture, "catalog-sample.iso"),
+            new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestFor(fixture, "catalog-sample.iso"),
                 cancellation.Token));
     }
 
@@ -163,4 +163,5 @@ public sealed class IsoImageIndexTests
 
         public void Enqueue(IndexWorkItemSet items) => Items = items;
     }
+    public void Dispose() => temporaryWorkspace.Dispose();
 }

@@ -13,9 +13,9 @@ using SkyCD.Plugin.Metadata.DiskImages.Models;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
-public sealed class VmdkDiskImageIndexTests
+public sealed class VmdkDiskImageIndexTests : System.IDisposable
 {
-    private readonly TestTemporaryFileService temporaryFiles = new();
+    private readonly SkyCD.TestSupport.TestWorkspace temporaryWorkspace = new();
 
     [Fact]
     public async Task GetWorkItemsAsync_ListsContainedFiles_WithoutExtractingAny()
@@ -23,7 +23,7 @@ public sealed class VmdkDiskImageIndexTests
         using var fixture = VmdkImageFixture.Create(("folder/notes.txt", "hello"));
         var before = IndexDirectories();
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(fixture.ImagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(fixture.ImagePath));
 
         var indexDirectory = Assert.Single(IndexDirectories().Except(before));
         try
@@ -53,7 +53,7 @@ public sealed class VmdkDiskImageIndexTests
     public async Task GetWorkItemsAsync_SplitImage_ResolvesCompanionExtentsFromSourcePath()
     {
         using var fixture = VmdkImageFixture.Create(DiskCreateType.MonolithicFlat, ("notes.txt", "split"));
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(fixture.ImagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(fixture.ImagePath));
 
         try
         {
@@ -73,7 +73,7 @@ public sealed class VmdkDiskImageIndexTests
     {
         await using var broken = new MemoryStream(Encoding.UTF8.GetBytes("not a vmdk image"));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForStream(broken, "broken.vmdk"));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForStream(broken, "broken.vmdk"));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -89,7 +89,7 @@ public sealed class VmdkDiskImageIndexTests
         Assert.NotEqual(descriptor, unsafeDescriptor);
         await File.WriteAllTextAsync(fixture.ImagePath, unsafeDescriptor);
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(fixture.ImagePath));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(fixture.ImagePath));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -99,7 +99,7 @@ public sealed class VmdkDiskImageIndexTests
     public async Task GetWorkItemsAsync_EntryOverLimit_IsSkipped_WhileSafeEntryIsReturned()
     {
         using var fixture = VmdkImageFixture.Create(("small.txt", "ok"), ("large.txt", new string('x', 64)));
-        var plugin = new DiskImagesIndexPlugin(temporaryFiles, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
+        var plugin = new DiskImagesIndexPlugin(temporaryWorkspace.Root, new DiskImageIndexLimits(MaxEntries: 100, MaxEntryBytes: 8,
             MaxTotalBytes: 1024));
 
         var set = await plugin.GetWorkItemsAsync(RequestForPath(fixture.ImagePath));
@@ -120,7 +120,7 @@ public sealed class VmdkDiskImageIndexTests
     {
         await using var stream = new MemoryStream(Encoding.UTF8.GetBytes("plain text"));
 
-        var set = await new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForStream(stream, "notes.txt"));
+        var set = await new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForStream(stream, "notes.txt"));
 
         Assert.Empty(set.Items);
         await set.DisposeAsync();
@@ -134,7 +134,7 @@ public sealed class VmdkDiskImageIndexTests
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            new DiskImagesIndexPlugin(temporaryFiles).GetWorkItemsAsync(RequestForPath(fixture.ImagePath),
+            new DiskImagesIndexPlugin(temporaryWorkspace.Root).GetWorkItemsAsync(RequestForPath(fixture.ImagePath),
                 cancellation.Token));
     }
 
@@ -142,7 +142,7 @@ public sealed class VmdkDiskImageIndexTests
 
 
 
-    private string[] IndexDirectories() => temporaryFiles.ExistingDirectories;
+    private string[] IndexDirectories() => Directory.GetDirectories(temporaryWorkspace.Root);
 
     private static IndexWorkItemRequest RequestForPath(string imagePath) => new()
     {
@@ -182,4 +182,5 @@ public sealed class VmdkDiskImageIndexTests
         {
         }
     }
+    public void Dispose() => temporaryWorkspace.Dispose();
 }
