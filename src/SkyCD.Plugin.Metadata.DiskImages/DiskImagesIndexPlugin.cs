@@ -18,7 +18,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Vdi.Import;
 using SkyCD.Plugin.Metadata.DiskImages.Vhd.Import;
 using SkyCD.Plugin.Metadata.DiskImages.Vmdk.Import;
 
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Metadata.DiskImages;

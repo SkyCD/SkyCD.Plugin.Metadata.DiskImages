@@ -9,7 +9,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Daa.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 using SkyCD.SDK.Services;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Daa.Import;
@@ -66,9 +66,9 @@ internal static class DaaIndexWorkItems
         }
         catch (Exception exception)
         {
-            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            if (logger?.IsEnabled(LogLevel.Debug) == true)
             {
-                logger.Log(PluginLogLevel.Debug, $"Daa disk image indexing failed ({exception.GetType().Name}).");
+                logger.LogDebug("Daa disk image indexing failed ({ExceptionType}).", exception.GetType().Name);
             }
 
             return IndexWorkItemSet.Empty;

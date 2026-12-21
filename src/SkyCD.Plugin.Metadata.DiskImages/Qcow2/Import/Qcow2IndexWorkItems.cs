@@ -11,7 +11,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 using SkyCD.SDK.Services;
 
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Qcow2.Import;
 
@@ -79,9 +79,9 @@ internal static class Qcow2IndexWorkItems
         catch (Exception exception) when (IsImageFailure(exception))
         {
             Cleanup(image, workspace);
-            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            if (logger?.IsEnabled(LogLevel.Debug) == true)
             {
-                logger.Log(PluginLogLevel.Debug, $"Qcow2 disk image indexing failed ({exception.GetType().Name}).");
+                logger.LogDebug("Qcow2 disk image indexing failed ({ExceptionType}).", exception.GetType().Name);
             }
 
             return IndexWorkItemSet.Empty;

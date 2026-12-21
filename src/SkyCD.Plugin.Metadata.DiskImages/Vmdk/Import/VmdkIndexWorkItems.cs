@@ -11,7 +11,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 using SkyCD.SDK.Services;
 
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Vmdk.Import;
 
@@ -79,9 +79,9 @@ internal static class VmdkIndexWorkItems
         catch (Exception exception) when (IsImageFailure(exception))
         {
             Cleanup(image, workspace);
-            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            if (logger?.IsEnabled(LogLevel.Debug) == true)
             {
-                logger.Log(PluginLogLevel.Debug, $"Vmdk disk image indexing failed ({exception.GetType().Name}).");
+                logger.LogDebug("Vmdk disk image indexing failed ({ExceptionType}).", exception.GetType().Name);
             }
 
             return IndexWorkItemSet.Empty;
