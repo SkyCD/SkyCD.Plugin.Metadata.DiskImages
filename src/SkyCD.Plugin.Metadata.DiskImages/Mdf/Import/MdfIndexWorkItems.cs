@@ -8,7 +8,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Mdf.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Mdf.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Mdf.Import;
 
@@ -82,9 +82,9 @@ internal static class MdfIndexWorkItems
         }
         catch (Exception exception) when (MdfImageFailures.IsImageFailure(exception))
         {
-            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            if (logger?.IsEnabled(LogLevel.Debug) == true)
             {
-                logger.Log(PluginLogLevel.Debug, $"Mdf disk image indexing failed ({exception.GetType().Name}).");
+                logger.LogDebug("Mdf disk image indexing failed ({ExceptionType}).", exception.GetType().Name);
             }
 
             return IndexWorkItemSet.Empty;

@@ -7,7 +7,7 @@ using SkyCD.SDK.Capabilities.Indexing;
 using SkyCD.Plugin.Metadata.DiskImages.Nrg.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
-using SkyCD.SDK.Capabilities.Logging;
+using Microsoft.Extensions.Logging;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Nrg.Import;
 
@@ -72,9 +72,9 @@ internal static class NrgIndexWorkItems
         }
         catch (Exception exception) when (IsImageFailure(exception))
         {
-            if (logger?.IsEnabled(PluginLogLevel.Debug) == true)
+            if (logger?.IsEnabled(LogLevel.Debug) == true)
             {
-                logger.Log(PluginLogLevel.Debug, $"Nrg disk image indexing failed ({exception.GetType().Name}).");
+                logger.LogDebug("Nrg disk image indexing failed ({ExceptionType}).", exception.GetType().Name);
             }
 
             return IndexWorkItemSet.Empty;
