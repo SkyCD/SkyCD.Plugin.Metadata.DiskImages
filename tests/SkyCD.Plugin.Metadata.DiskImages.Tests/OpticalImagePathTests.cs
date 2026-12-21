@@ -3,7 +3,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using DiscUtils.Iso9660;
-using SkyCD.SDK.Capabilities.Indexing;
+using SkyCD.SDK.Scanning.Indexing;
 using SkyCD.TestSupport;
 using Xunit;
 

@@ -3,23 +3,23 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileSystem.Temporary;
 using SkyCD.TestSupport;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Tests;
 
-internal sealed class TestTemporaryFileService : IPluginTemporaryFileService
+internal sealed class TestTemporaryFileService : ITemporaryFileService
 {
     private readonly ConcurrentBag<string> directories = new();
 
     public string[] ExistingDirectories => directories.Where(Directory.Exists).ToArray();
 
-    public IPluginTemporaryDirectoryLease CreateDirectory(string? parentDirectory = null) =>
+    public ITemporaryDirectoryLease CreateDirectory(string? parentDirectory = null) =>
         CreateWorkspace();
 
-    public IPluginTemporaryFileLease Create(string fileName) => new FileLease(CreateWorkspace(), fileName);
+    public ITemporaryFileLease Create(string fileName) => new FileLease(CreateWorkspace(), fileName);
 
-    public async Task<IPluginTemporaryFileLease> CopyFromAsync(
+    public async Task<ITemporaryFileLease> CopyFromAsync(
         Stream source, string fileName, CancellationToken cancellationToken = default)
     {
         var lease = Create(fileName);
@@ -43,7 +43,7 @@ internal sealed class TestTemporaryFileService : IPluginTemporaryFileService
         return new DirectoryLease(workspace);
     }
 
-    private sealed class DirectoryLease(TestWorkspace workspace) : IPluginTemporaryDirectoryLease
+    private sealed class DirectoryLease(TestWorkspace workspace) : ITemporaryDirectoryLease
     {
         public string Path => workspace.Root;
 
@@ -57,7 +57,7 @@ internal sealed class TestTemporaryFileService : IPluginTemporaryFileService
         public void Dispose() => workspace.Dispose();
     }
 
-    private sealed class FileLease(DirectoryLease workspace, string fileName) : IPluginTemporaryFileLease
+    private sealed class FileLease(DirectoryLease workspace, string fileName) : ITemporaryFileLease
     {
         public string Path { get; } = workspace.GetFilePath(fileName);
 

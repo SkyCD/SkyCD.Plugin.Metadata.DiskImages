@@ -1,10 +1,10 @@
-using SkyCD.SDK.Capabilities.Media;
+using SkyCD.SDK.Scanning.Metadata.Gathering;
 using System.Collections.Generic;
 using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Indexing;
+using SkyCD.SDK.Scanning.Indexing;
 using SkyCD.Plugin.Metadata.DiskImages.BinCue.Import;
 using SkyCD.Plugin.Metadata.DiskImages.Ccd.Import;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Import;
@@ -19,7 +19,7 @@ using SkyCD.Plugin.Metadata.DiskImages.Vhd.Import;
 using SkyCD.Plugin.Metadata.DiskImages.Vmdk.Import;
 
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileSystem.Temporary;
 
 namespace SkyCD.Plugin.Metadata.DiskImages;
 
@@ -29,7 +29,7 @@ namespace SkyCD.Plugin.Metadata.DiskImages;
 /// inspected. The plugin dispatches to one format reader per extension; readers materialize a single
 /// entry at a time into temporary storage with bounded resource usage and clean it up on dispose.
 /// </summary>
-public sealed class DiskImagesIndexPlugin : IMetadataGatherer
+public sealed class DiskImagesIndexPlugin : IMetadataGathererCapability
 {
     public string SourceId => "skycd.diskimages";
     public string DisplayName => "Disk Images Index";
@@ -51,15 +51,15 @@ public sealed class DiskImagesIndexPlugin : IMetadataGatherer
 
     private readonly ILogger? logger;
 
-    private readonly IPluginTemporaryFileService temporaryFiles;
+    private readonly ITemporaryFileService temporaryFiles;
 
-    public DiskImagesIndexPlugin(IPluginTemporaryFileService temporaryFiles, ILogger? logger = null)
+    public DiskImagesIndexPlugin(ITemporaryFileService temporaryFiles, ILogger? logger = null)
         : this(temporaryFiles, DiskImageIndexLimits.Default)
     {
         this.logger = logger;
     }
 
-    internal DiskImagesIndexPlugin(IPluginTemporaryFileService temporaryFiles, DiskImageIndexLimits limits)
+    internal DiskImagesIndexPlugin(ITemporaryFileService temporaryFiles, DiskImageIndexLimits limits)
     {
         ArgumentNullException.ThrowIfNull(limits);
         limits.Validate();

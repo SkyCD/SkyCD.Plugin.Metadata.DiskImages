@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using SkyCD.SDK.Capabilities.Indexing;
+using SkyCD.SDK.Scanning.Indexing;
 using SkyCD.Plugin.Metadata.DiskImages.Vdi.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Vdi.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileSystem.Temporary;
 
 using Microsoft.Extensions.Logging;
 
@@ -27,7 +27,7 @@ internal static class VdiIndexWorkItems
     public static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         DiskImageIndexLimits limits,
-        IPluginTemporaryFileService temporaryFiles,
+        ITemporaryFileService temporaryFiles,
         CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -117,7 +117,7 @@ internal static class VdiIndexWorkItems
     private static async Task<Stream> ExtractAsync(
         VdiImage image,
         VdiFileEntry entry,
-        IPluginTemporaryDirectoryLease workspace,
+        ITemporaryDirectoryLease workspace,
         SemaphoreSlim gate,
         long maxEntryBytes,
         CancellationToken cancellationToken)
@@ -192,7 +192,7 @@ internal static class VdiIndexWorkItems
             or UnauthorizedAccessException or NotImplementedException or InvalidOperationException
             or FormatException or OverflowException;
 
-    private static void Cleanup(VdiImage? image, IPluginTemporaryDirectoryLease workspace, SemaphoreSlim gate)
+    private static void Cleanup(VdiImage? image, ITemporaryDirectoryLease workspace, SemaphoreSlim gate)
     {
         try
         {
