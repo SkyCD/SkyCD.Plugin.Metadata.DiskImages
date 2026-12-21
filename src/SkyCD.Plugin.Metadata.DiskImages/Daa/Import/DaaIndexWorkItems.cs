@@ -4,13 +4,13 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using DiscUtils.Iso9660;
-using SkyCD.SDK.Capabilities.Indexing;
+using SkyCD.SDK.Scanning.Indexing;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Models;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Parsing;
 using SkyCD.Plugin.Metadata.DiskImages.Models;
 
 using Microsoft.Extensions.Logging;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileSystem.Temporary;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Daa.Import;
 
@@ -22,14 +22,14 @@ internal static class DaaIndexWorkItems
 {
     public static Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
-        IPluginTemporaryFileService temporaryFiles,
+        ITemporaryFileService temporaryFiles,
         CancellationToken cancellationToken, ILogger? logger = null) =>
         CreateAsync(request, new DiscUtilsDaaEntryReader(), temporaryFiles, cancellationToken, logger);
 
     internal static async Task<IndexWorkItemSet> CreateAsync(
         IndexWorkItemRequest request,
         IDaaEntryReader entryReader,
-        IPluginTemporaryFileService temporaryFiles,
+        ITemporaryFileService temporaryFiles,
         CancellationToken cancellationToken, ILogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -80,7 +80,7 @@ internal static class DaaIndexWorkItems
     }
 
     private static async Task<DaaImageStream> OpenForIndexingAsync(IndexWorkItemRequest request,
-        IPluginTemporaryFileService temporaryFiles,
+        ITemporaryFileService temporaryFiles,
         CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(request.SourcePath) && File.Exists(request.SourcePath))
@@ -97,7 +97,7 @@ internal static class DaaIndexWorkItems
     private static async Task<Stream> OpenEntryAsync(
         IndexWorkItemRequest request,
         string lookupPath,
-        IPluginTemporaryFileService temporaryFiles,
+        ITemporaryFileService temporaryFiles,
         CancellationToken cancellationToken)
     {
         var image = await OpenForIndexingAsync(request, temporaryFiles, cancellationToken).ConfigureAwait(false);

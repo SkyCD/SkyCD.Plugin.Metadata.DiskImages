@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Exceptions;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Models;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileSystem.Temporary;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Daa.Parsing;
 
@@ -94,12 +94,12 @@ internal sealed class DaaImageStream : Stream
         Stream? source,
         string? sourcePath,
         bool ownsSource,
-        IPluginTemporaryFileService temporaryFiles,
+        ITemporaryFileService temporaryFiles,
         CancellationToken cancellationToken)
     {
         var ownedStreams = new List<Stream>();
         var segments = new List<DaaCompressedSource.Segment>();
-        IPluginTemporaryFileLease? temporarySource = null;
+        ITemporaryFileLease? temporarySource = null;
 
         if (ownsSource && source is not null)
         {

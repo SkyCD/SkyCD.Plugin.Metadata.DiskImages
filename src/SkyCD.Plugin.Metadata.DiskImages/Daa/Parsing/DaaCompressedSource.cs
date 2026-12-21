@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using SkyCD.Plugin.Metadata.DiskImages.Daa.Exceptions;
-using SkyCD.SDK.Services;
+using SkyCD.SDK.FileSystem.Temporary;
 
 namespace SkyCD.Plugin.Metadata.DiskImages.Daa.Parsing;
 
@@ -14,10 +14,10 @@ internal sealed class DaaCompressedSource : IDisposable
 {
     private readonly List<Segment> segments;
     private readonly List<Stream> ownedStreams;
-    private readonly IPluginTemporaryFileLease? temporarySource;
+    private readonly ITemporaryFileLease? temporarySource;
     private bool disposed;
 
-    public DaaCompressedSource(List<Segment> segments, List<Stream> ownedStreams, IPluginTemporaryFileLease? temporarySource)
+    public DaaCompressedSource(List<Segment> segments, List<Stream> ownedStreams, ITemporaryFileLease? temporarySource)
     {
         this.segments = segments;
         this.ownedStreams = ownedStreams;

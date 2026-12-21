@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using DiscUtils.Vmdk;
-using SkyCD.SDK.Capabilities.Indexing;
+using SkyCD.SDK.Scanning.Indexing;
 using Xunit;
 using SkyCD.Plugin.Metadata.DiskImages.Vmdk.Models;
 using SkyCD.Plugin.Metadata.DiskImages;
